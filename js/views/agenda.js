@@ -1,116 +1,215 @@
+// Agenda in de stijl van Apple Agenda: dagweergave met tijdlijn, maandoverzicht en een lijst "Later".
 import * as S from '../store.js';
-import { esc, icon, segmented, sheet, toast, $ } from '../ui.js';
+import { esc, icon, sheet, toast, checkbox, $, $$ } from '../ui.js';
 import { itemSheet } from '../sheets.js';
 import { itemRow } from './today.js';
 
-const ui = { mode: 'day', sel: null, week: null };
+const HOUR = 56; // px per uur
+const ui = { mode: 'day', sel: null, month: null, scrollTo: true };
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const colorOf = it => (it.area === 'study' && it.subjectId && S.subject(it.subjectId)?.color) || (S.AREAS[it.area] || S.AREAS.plan).color;
 
-function dotsFor(d) {
+function hasItems(d) {
   const st = S.get();
-  const its = st.items.filter(i => i.date === d);
-  const cols = [...new Set(its.map(i => (S.AREAS[i.area] || S.AREAS.plan).color))];
-  if (st.deadlines.some(x => x.date === d && !x.done)) cols.push('#FF3B30');
-  return cols.slice(0, 3).map(c => `<i style="--c:${c}"></i>`).join('');
+  return st.items.some(i => i.date === d) || st.deadlines.some(x => x.date === d && !x.done);
 }
 
-function deadlineRows(d) {
-  return S.get().deadlines.filter(x => x.date === d).map(x => {
-    const s = S.subject(x.subjectId);
-    return `<div class="row static ${x.done ? 'done' : ''}" style="--inset:16px">
-      <span class="ic" style="--c:var(--red)">${icon.flag}</span>
-      <div class="main"><div class="title">${esc(x.title)}</div><div class="sub">Deadline${s ? ' · ' + esc(s.name) : ''}</div></div></div>`;
-  }).join('');
+// ---------- weekstrip ----------
+function strip(t) {
+  const days = S.weekDays(ui.sel);
+  return `<div class="cal-week">${['M', 'D', 'W', 'D', 'V', 'Z', 'Z'].map(l => `<span class="wl">${l}</span>`).join('')}
+    ${days.map(d => `<button class="cal-d ${d === t ? 'today' : ''} ${d === ui.sel ? 'sel' : ''}" data-day="${d}">
+      <span class="n">${S.parse(d).getDate()}</span><i class="${hasItems(d) ? 'has' : ''}"></i></button>`).join('')}</div>`;
+}
+
+// ---------- dagweergave ----------
+function layoutBlocks(items) {
+  // overlappende blokken naast elkaar zetten
+  const blocks = items.map(it => {
+    const s = toMin(it.time);
+    let e = it.end ? toMin(it.end) : s + (it.kind === 'event' ? 60 : 30);
+    if (e <= s) e = s + 30;
+    return { it, s, e, col: 0, cols: 1 };
+  }).sort((a, b) => a.s - b.s || b.e - a.e);
+  let group = [], end = -1;
+  const flush = () => { const n = Math.max(...group.map(g => g.col)) + 1; group.forEach(g => g.cols = n); group = []; };
+  blocks.forEach(b => {
+    if (b.s >= end && group.length) { flush(); end = -1; }
+    const used = new Set(group.filter(g => g.e > b.s).map(g => g.col));
+    let c = 0; while (used.has(c)) c++;
+    b.col = c; group.push(b); end = Math.max(end, b.e);
+  });
+  if (group.length) flush();
+  return blocks;
+}
+
+function dayView(t) {
+  const st = S.get(), d = ui.sel;
+  const its = S.itemsOn(d);
+  const timed = its.filter(i => i.time);
+  const allDay = its.filter(i => !i.time);
+  const dls = st.deadlines.filter(x => x.date === d);
+  const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
+  const blocks = layoutBlocks(timed);
+
+  return `
+    <div class="cal-sticky">
+      <div class="cal-top">
+        <button class="cal-back" data-month>${icon.left}<span>${cap(S.monthName(d))}</span></button>
+        <div class="cal-actions">
+          <button class="cal-link" data-later aria-label="Later">${icon.inbox}</button>
+          <button class="cal-link" data-add aria-label="Nieuw">${icon.plus}</button>
+        </div>
+      </div>
+      ${strip(t)}
+      <div class="cal-date">${cap(S.longDate(d))} ${S.parse(d).getFullYear()}</div>
+    ${allDay.length || dls.length ? `<div class="cal-allday"><span class="lbl">hele dag</span><div class="chips-col">
+      ${dls.map(x => { const sj = S.subject(x.subjectId); return `<div class="ad ${x.done ? 'done' : ''}" style="--c:var(--red)">🎯 ${esc(x.title)}${sj ? ` · ${esc(sj.name)}` : ''}</div>`; }).join('')}
+      ${allDay.map(i => `<div class="ad ${i.done ? 'done' : ''} ${i.kind}" style="--c:${colorOf(i)}" data-edit="${i.id}">
+        ${i.kind === 'task' ? `<button data-toggle="${i.id}" aria-label="Afvinken">${checkbox(i.done, colorOf(i))}</button>` : ''}<span>${esc(i.title)}</span></div>`).join('')}
+    </div></div>` : ''}
+    </div>
+
+    <div class="timeline" style="height:${24 * HOUR + 24}px" data-timeline>
+      ${Array.from({ length: 25 }, (_, h) => `<div class="hr" style="top:${h * HOUR + 12}px"><span ${d === t && Math.abs(nowMin - h * 60) < 12 ? 'class="hide"' : ''}>${String(h % 24).padStart(2, '0')}:00</span></div>`).join('')}
+      ${blocks.map(b => {
+        const c = colorOf(b.it), h = Math.max(24, (b.e - b.s) / 60 * HOUR - 2);
+        return `<div class="ev ${b.it.kind} ${b.it.done ? 'done' : ''} ${h < 40 ? 'short' : ''}" data-edit="${b.it.id}"
+          style="--c:${c};top:${b.s / 60 * HOUR + 13}px;height:${h}px;left:calc(56px + (100% - 60px) * ${b.col / b.cols});width:calc((100% - 60px) / ${b.cols} - 2px)">
+          ${b.it.kind === 'task' ? `<button data-toggle="${b.it.id}" aria-label="Afvinken">${checkbox(b.it.done, c)}</button>` : ''}
+          <div class="tx"><b>${esc(b.it.title)}</b>${h >= 40 ? `<span>${b.it.time}${b.it.end ? '–' + b.it.end : ''}</span>` : ''}</div></div>`;
+      }).join('')}
+      ${d === t ? `<div class="now" style="top:${nowMin / 60 * HOUR + 12}px"><span>${hhmm(nowMin)}</span></div>` : ''}
+    </div>`;
+}
+
+// ---------- maand ----------
+function monthView(t) {
+  const m = ui.month;
+  const first = S.parse(m);
+  const startD = S.weekStart(m);
+  const y = first.getFullYear(), mo = first.getMonth();
+  const days = [];
+  const lastDay = S.iso(new Date(y, mo + 1, 0));
+  for (let w = startD; w <= lastDay; w = S.addDays(w, 7)) for (let i = 0; i < 7; i++) days.push(S.addDays(w, i));
+  const its = S.itemsOn(ui.sel);
+  const dls = S.get().deadlines.filter(x => x.date === ui.sel);
+  return `
+    <div class="cal-sticky">
+      <div class="cal-top">
+        <button class="cal-back" data-year>${icon.left}<span>${y}</span></button>
+        <div class="cal-actions">
+          <button class="cal-link" data-later aria-label="Later">${icon.inbox}</button>
+          <button class="cal-link" data-add aria-label="Nieuw">${icon.plus}</button>
+        </div>
+      </div>
+    </div>
+    <h1 class="cal-mtitle">${cap(S.monthName(m))}</h1>
+    <div class="cal-month" data-swipe>
+      ${['M', 'D', 'W', 'D', 'V', 'Z', 'Z'].map(l => `<span class="wl">${l}</span>`).join('')}
+      ${days.map(d => {
+        const out = S.parse(d).getMonth() !== mo;
+        return `<button class="cal-d ${out ? 'out' : ''} ${d === t ? 'today' : ''} ${d === ui.sel ? 'sel' : ''}" data-mday="${d}">
+          <span class="n">${S.parse(d).getDate()}</span><i class="${hasItems(d) ? 'has' : ''}"></i></button>`;
+      }).join('')}
+    </div>
+    <div class="cal-list-h">${cap(S.longDate(ui.sel))}</div>
+    ${its.length || dls.length ? `<div class="list">
+      ${dls.map(x => `<div class="row static" style="--inset:16px"><span class="ic" style="--c:var(--red)">${icon.flag}</span><div class="main"><div class="title">${esc(x.title)}</div><div class="sub">Deadline</div></div></div>`).join('')}
+      ${its.map(i => itemRow(i)).join('')}</div>`
+      : `<div class="list"><div class="empty">Geen activiteiten</div></div>`}
+    <button class="cal-open" data-openday>Open dagweergave ${icon.chev}</button>`;
+}
+
+// ---------- later ----------
+function laterView() {
+  const later = S.undated();
+  const t = S.today();
+  const upcoming = S.get().items.filter(i => i.date && i.date > S.addDays(t, 6) && !i.done).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 20);
+  return `
+    <div class="cal-sticky"><div class="cal-top">
+      <button class="cal-back" data-backday>${icon.left}<span>Agenda</span></button>
+      <div class="cal-actions"><button class="cal-link" data-addlater aria-label="Nieuw">${icon.plus}</button></div>
+    </div></div>
+    <h1 class="cal-mtitle">Later</h1>
+    ${later.length ? `<div class="list">${later.map(i => `
+      <div class="row" style="--inset:16px">
+        <div class="main"><div class="title">${esc(i.title)}</div><div class="sub">${S.AREAS[i.area].name}</div></div>
+        <button class="pill-btn tinted" style="height:32px;padding:0 12px;font-size:14px;--c:var(--red)" data-plan="${i.id}">Inplannen</button>
+      </div>`).join('')}</div>`
+      : `<div class="list"><div class="empty"><span class="em">📥</span>Dingen die ooit moeten maar nog geen datum hebben, zet je hier.</div></div>`}
+    <div class="section-title">Verder vooruit</div>
+    ${upcoming.length ? `<div class="list">${upcoming.map(i => itemRow(i, { showDate: true })).join('')}</div>`
+      : `<div class="list"><div class="empty">Nog niets gepland na deze week.</div></div>`}`;
 }
 
 export function render(root) {
   const t = S.today();
   ui.sel ??= t;
-  ui.week ??= S.weekStart(t);
-  const days = S.weekDays(ui.week);
-  const mid = S.parse(days[3]);
-  const label = `${S.monthName(days[3])[0].toUpperCase()}${S.monthName(days[3]).slice(1)} ${mid.getFullYear()}`;
-  const wkNum = (() => { const d = new Date(mid); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7)); const w1 = new Date(d.getFullYear(), 0, 4); return 1 + Math.round(((d - w1) / 864e5 - 3 + ((w1.getDay() + 6) % 7)) / 7); })();
+  ui.month ??= ui.sel.slice(0, 8) + '01';
+  root.innerHTML = `<div class="cal">${ui.mode === 'day' ? dayView(t) : ui.mode === 'month' ? monthView(t) : laterView()}</div>
+    ${ui.mode !== 'later' && ui.sel !== t ? `<button class="cal-today" data-today>Vandaag</button>` : ''}`;
 
-  let content = '';
-  if (ui.mode === 'day') {
-    const its = S.itemsOn(ui.sel);
-    const dl = deadlineRows(ui.sel);
-    content = `
-      <div class="section-title">${esc(S.relDay(ui.sel) === S.shortDate(ui.sel) ? S.longDate(ui.sel) : S.relDay(ui.sel) + ' · ' + S.shortDate(ui.sel))}
-        <button class="link" data-add>Nieuw</button></div>
-      ${its.length || dl ? `<div class="list">${dl}${its.map(i => itemRow(i)).join('')}</div>`
-        : `<div class="list"><div class="empty"><span class="em">${ui.sel < t ? '📜' : '☁️'}</span>${ui.sel < t ? 'Niets gepland op deze dag.' : 'Nog niets gepland. Lekker rustig.'}</div></div>`}`;
-  } else if (ui.mode === 'week') {
-    content = days.map(d => {
-      const its = S.itemsOn(d);
-      const dl = deadlineRows(d);
-      return `<div class="week-day-h ${d === t ? 'today' : ''}">${S.dayName(d)} ${S.parse(d).getDate()}${d === t ? ' · vandaag' : ''}</div>
-        ${its.length || dl ? `<div class="list">${dl}${its.map(i => itemRow(i)).join('')}</div>`
-          : `<button class="list" data-addon="${d}" style="display:block;width:100%"><div class="row" style="min-height:44px;--inset:16px"><div class="main muted" style="font-size:15px">Vrij</div><span class="trail" style="color:var(--blue)">${icon.plus.replace('<svg', '<svg width="18" height="18"')}</span></div></button>`}`;
-    }).join('');
-  } else {
-    const later = S.undated();
-    const upcoming = S.get().items.filter(i => i.date && i.date > S.addDays(days[6], 0) && !i.done).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 20);
-    content = `
-      <div class="section-title">Later <button class="link" data-addlater>Nieuw</button></div>
-      ${later.length ? `<div class="list">${later.map(i => `
-        <div class="row" style="--inset:16px">
-          <div class="main"><div class="title">${esc(i.title)}</div><div class="sub">${S.AREAS[i.area].name}</div></div>
-          <button class="pill-btn tinted" style="height:32px;padding:0 12px;font-size:14px" data-plan="${i.id}">Inplannen</button>
-        </div>`).join('')}</div>`
-      : `<div class="list"><div class="empty"><span class="em">📥</span>Dingen die ooit moeten maar nog geen datum hebben, zet je hier.</div></div>`}
-      <div class="section-title">Verder vooruit</div>
-      ${upcoming.length ? `<div class="list">${upcoming.map(i => itemRow(i, { showDate: true })).join('')}</div>`
-        : `<div class="list"><div class="empty">Nog niets gepland na deze week.</div></div>`}`;
+  if (ui.mode === 'day' && ui.scrollTo) {
+    ui.scrollTo = false;
+    const tl = $('[data-timeline]', root);
+    const now = new Date();
+    const firstTimed = S.itemsOn(ui.sel).filter(i => i.time).map(i => toMin(i.time)).sort((a, b) => a - b)[0];
+    const target = ui.sel === t ? now.getHours() * 60 - 150 : (firstTimed ?? 8 * 60) - 30;
+    requestAnimationFrame(() => { const sh = $('.cal-sticky', root)?.offsetHeight || 0; root.scrollTop = Math.max(0, tl.offsetTop - sh + target / 60 * HOUR); });
   }
 
-  root.innerHTML = `
-    <header class="head">
-      <div><div class="eyebrow">Week ${wkNum}</div><h1>Agenda</h1></div>
-      <div class="actions"><button class="circle-btn solid" data-add aria-label="Toevoegen">${icon.plus}</button></div>
-    </header>
-    ${segmented([['day', 'Dag'], ['week', 'Week'], ['later', 'Later']], ui.mode, 'mode')}
-    ${ui.mode !== 'later' ? `
-      <div class="week-nav"><span class="lbl">${label}</span>
-        <div class="arrows">
-          ${ui.week !== S.weekStart(t) ? `<button data-today style="width:auto;padding:0 10px;font-size:15px;border-radius:99px">Vandaag</button>` : ''}
-          <button data-wk="-1" aria-label="Vorige week">${icon.left}</button><button data-wk="1" aria-label="Volgende week">${icon.right}</button></div></div>
-      <div class="strip">${days.map(d => `
-        <button class="day ${d === t ? 'today' : ''} ${ui.mode === 'day' && d === ui.sel ? 'sel' : ''}" data-day="${d}">
-          <span class="w">${S.dayShort(d)}</span><span class="d">${S.parse(d).getDate()}</span><span class="dots">${dotsFor(d)}</span>
-        </button>`).join('')}</div>` : ''}
-    ${content}`;
-
-  // vegen over de weekstrip = andere week
-  const strip = $('.strip', root);
-  if (strip) {
-    let x0 = null;
-    strip.addEventListener('touchstart', e => x0 = e.touches[0].clientX, { passive: true });
-    strip.addEventListener('touchend', e => {
-      if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null;
-      if (Math.abs(dx) > 50) { ui.week = S.addDays(ui.week, dx < 0 ? 7 : -7); if (ui.mode === 'day') ui.sel = S.addDays(ui.sel, dx < 0 ? 7 : -7); render(root); }
+  // vegen: dag of maand wisselen
+  const swipeEl = $('[data-timeline]', root) || $('[data-swipe]', root) || $('.cal-week', root);
+  [swipeEl, $('.cal-week', root)].filter(Boolean).forEach(el => {
+    let x0 = null, y0 = 0;
+    el.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+    el.addEventListener('touchend', e => {
+      if (x0 === null) return;
+      const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+      if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      const dir = dx < 0 ? 1 : -1;
+      if (ui.mode === 'month') { const d = S.parse(ui.month); d.setMonth(d.getMonth() + dir); ui.month = S.iso(d); }
+      else ui.sel = S.addDays(ui.sel, el.classList.contains('cal-week') ? dir * 7 : dir);
+      ui.scrollTo = ui.mode === 'day' && !el.classList.contains('cal-week') ? false : ui.scrollTo;
+      render(root);
     });
-  }
+  });
 
   root.onclick = e => {
     const tg = e.target;
-    const seg = tg.closest('[data-segval]');
-    if (seg) { ui.mode = seg.dataset.segval; return render(root); }
     const tog = tg.closest('[data-toggle]');
     if (tog) { e.stopPropagation(); return S.toggleItem(tog.dataset.toggle); }
-    const wk = tg.closest('[data-wk]');
-    if (wk) { const n = +wk.dataset.wk * 7; ui.week = S.addDays(ui.week, n); ui.sel = S.addDays(ui.sel, n); return render(root); }
-    if (tg.closest('[data-today]')) { ui.week = S.weekStart(t); ui.sel = t; return render(root); }
     const day = tg.closest('[data-day]');
-    if (day) { ui.sel = day.dataset.day; if (ui.mode === 'week') ui.mode = 'day'; return render(root); }
-    const on = tg.closest('[data-addon]');
-    if (on) return itemSheet({ date: on.dataset.addon });
+    if (day) { ui.sel = day.dataset.day; ui.scrollTo = true; return render(root); }
+    const md = tg.closest('[data-mday]');
+    if (md) {
+      if (md.dataset.mday === ui.sel) { ui.mode = 'day'; ui.scrollTo = true; }
+      ui.sel = md.dataset.mday;
+      if (S.parse(ui.sel).getMonth() !== S.parse(ui.month).getMonth()) ui.month = ui.sel.slice(0, 8) + '01';
+      return render(root);
+    }
+    if (tg.closest('[data-openday]')) { ui.mode = 'day'; ui.scrollTo = true; return render(root); }
+    if (tg.closest('[data-month]')) { ui.mode = 'month'; ui.month = ui.sel.slice(0, 8) + '01'; root.scrollTop = 0; return render(root); }
+    if (tg.closest('[data-year]')) return; // jaarweergave: later
+    if (tg.closest('[data-later]')) { ui.mode = 'later'; root.scrollTop = 0; return render(root); }
+    if (tg.closest('[data-backday]')) { ui.mode = 'day'; ui.scrollTo = true; return render(root); }
+    if (tg.closest('[data-today]')) { ui.sel = t; ui.month = t.slice(0, 8) + '01'; ui.scrollTo = true; return render(root); }
     if (tg.closest('[data-addlater]')) return itemSheet({ date: null });
-    if (tg.closest('[data-add]')) return itemSheet({ date: ui.mode === 'later' ? null : ui.sel });
+    if (tg.closest('[data-add]')) return itemSheet({ date: ui.sel, kind: 'event' });
     const pl = tg.closest('[data-plan]');
     if (pl) return planSheet(pl.dataset.plan);
     const ed = tg.closest('[data-edit]');
-    if (ed) { const it = S.get().items.find(i => i.id === ed.dataset.edit); if (it) itemSheet({ item: it }); }
+    if (ed) { const it = S.get().items.find(i => i.id === ed.dataset.edit); if (it) itemSheet({ item: it }); return; }
+    // tik op een leeg stuk tijdlijn = nieuwe afspraak op dat uur
+    const tl = tg.closest('[data-timeline]');
+    if (tl) {
+      const y = e.clientY - tl.getBoundingClientRect().top - 12;
+      const h = Math.max(0, Math.min(23, Math.floor(y / HOUR)));
+      return itemSheet({ date: ui.sel, kind: 'event', time: `${String(h).padStart(2, '0')}:00` });
+    }
   };
 }
 
@@ -125,8 +224,17 @@ function planSheet(id) {
       <div class="form-group mt"><label class="field"><span>Andere datum</span><input type="date" id="p-d" min="${t}"></label></div>`,
     onMount(el, close) {
       const set = d => { S.editItem(id, { date: d }); close(); toast(`Ingepland: ${S.relDay(d).toLowerCase()}`, '📅'); };
-      el.querySelectorAll('[data-d]').forEach(b => b.onclick = () => set(b.dataset.d));
+      $$('[data-d]', el).forEach(b => b.onclick = () => set(b.dataset.d));
       $('#p-d', el).onchange = e => e.target.value && set(e.target.value);
     },
   });
 }
+
+// nu-lijn elke minuut bijwerken
+setInterval(() => {
+  const n = document.querySelector('.timeline .now');
+  if (!n) return;
+  const d = new Date(), m = d.getHours() * 60 + d.getMinutes();
+  n.style.top = `${m / 60 * HOUR + 12}px`;
+  n.querySelector('span').textContent = hhmm(m);
+}, 30000);

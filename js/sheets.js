@@ -7,9 +7,9 @@ const areaChips = sel => Object.entries(S.AREAS).map(([k, a]) =>
 const subjectOptions = sel => S.get().subjects.map(s => `<option value="${s.id}" ${s.id === sel ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
 
 // ---------- Taak / afspraak toevoegen of bewerken ----------
-export function itemSheet({ item, date, kind } = {}) {
+export function itemSheet({ item, date, kind, time } = {}) {
   const st = S.get();
-  const it = item ? { ...item } : { kind: kind || 'task', title: '', date: date === undefined ? S.today() : date, time: null, end: null, area: 'plan', subjectId: null };
+  const it = item ? { ...item } : { kind: kind || 'task', title: '', date: date === undefined ? S.today() : date, time: time || null, end: time ? `${String(Math.min(23, +time.slice(0, 2) + 1)).padStart(2, '0')}:${time.slice(3)}` : null, area: 'plan', subjectId: null };
   const t = S.today();
   const when = () => it.date === null ? 'later' : it.date === t ? 'today' : it.date === S.addDays(t, 1) ? 'tomorrow' : 'pick';
 
