@@ -557,3 +557,7 @@ input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
 }
+
+/* iconen in knoppen altijd klein houden */
+.pill-btn svg { width: 18px; height: 18px; flex-shrink: 0; }
+.pill-btn.tinted[data-del] { height: 44px; font-size: 16px; font-weight: 500; }
