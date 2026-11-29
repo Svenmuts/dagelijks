@@ -6,12 +6,12 @@ const C = {
   grass: 0x9ADB76, grass2: 0x8ACF67, dirt: 0xD7A574, dirtDark: 0xB98557, road: 0xA6AEB8, line: 0xFFFFFF,
   stone: 0xEDE7DA, water: 0xA6DDF7, white: 0xFFFFFF, trunk: 0x9C6B45, leaf: 0x6CC25A, leaf2: 0x4FAF5B,
 };
-const PLOTS = { office: [-3.8, -3.8], school: [3.8, -3.8], gym: [-3.8, 3.8] };
-const PARK = [3.8, 3.8];
+const PLOTS = { office: [-4.25, -4.25], school: [4.25, -4.25], gym: [-4.25, 4.25] };
+const PARK = [4.25, 4.25];
 // 16 decoratieplekken: 9 in het park, 7 langs de wegen
 const SLOTS = [
-  [2.4, 2.4], [3.8, 2.4], [5.2, 2.4], [2.4, 3.8], [5.2, 3.8], [2.4, 5.2], [3.8, 5.2], [5.2, 5.2], [3.8, 3.8],
-  [-1.3, -6.4], [1.3, -6.4], [-6.4, 1.3], [-6.4, -1.3], [6.4, -1.3], [1.3, 6.4], [-1.3, 6.4],
+  [2.65, 2.65], [5.85, 2.65], [2.65, 5.85], [5.85, 5.85], [4.25, 4.25], [3.45, 2.65], [2.65, 3.45], [5.05, 5.85], [5.85, 5.05],
+  [-1.35, -6.2], [1.35, -6.2], [-6.2, 1.35], [-6.2, -1.35], [6.2, -1.35], [1.35, 6.2], [-1.35, 6.2],
 ];
 
 const mats = new Map();
@@ -44,7 +44,7 @@ export function init(container, selectCb) {
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
     } catch (e) { return false; }
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 3));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -82,7 +82,7 @@ function resize() {
   // afstand zo kiezen dat het hele eiland in beeld past, ook op een smal (staand) scherm
   const vf = THREE.MathUtils.degToRad(camera.fov) / 2;
   const hf = Math.atan(Math.tan(vf) * camera.aspect);
-  const need = 9.6; // halve breedte van het eiland, diagonaal gezien
+  const need = 10.9; // halve breedte van het eiland, diagonaal gezien
   const dist = Math.max(need / Math.tan(hf), 13.5 / Math.tan(vf));
   const first = Math.abs(fitDist - dist) > 0.5;
   fitDist = dist;
@@ -113,7 +113,6 @@ function start() {
       c.mesh.scale.setScalar(Math.max(0.01, edge));
       if (c.axis === 'x') c.mesh.position.set(c.p, 0.12, c.lane); else c.mesh.position.set(c.lane, 0.12, c.p);
     });
-    clouds.forEach(c => { c.position.x += dt * c.userData.s; if (c.position.x > 22) c.position.x = -22; });
     animated.forEach(a => a(t, dt));
     grow = grow.filter(g => {
       g.t += dt / 0.9;
@@ -134,38 +133,48 @@ function buildWorld() {
   const sun = new THREE.DirectionalLight(0xFFF3E0, 1.9);
   sun.position.set(10, 18, 6);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 50 });
   sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.02;
   scene.add(sun);
 
   // water
-  const water = new THREE.Mesh(new THREE.CircleGeometry(60, 48), mat(C.water));
-  water.rotation.x = -Math.PI / 2; water.position.y = -1.3; water.receiveShadow = true;
+  const water = new THREE.Mesh(new THREE.CircleGeometry(80, 64), mat(C.water));
+  water.rotation.x = -Math.PI / 2; water.position.y = -1.6; water.receiveShadow = true;
   scene.add(water);
-  // eiland
-  scene.add(box(15.4, 1.0, 15.4, C.dirtDark, 0, -1.55, 0, { cast: false }));
-  scene.add(box(15.2, 0.9, 15.2, C.dirt, 0, -0.85, 0, { cast: false }));
-  scene.add(box(15.2, 0.25, 15.2, C.grass, 0, -0.25, 0, { cast: false }));
-  // wegen
-  scene.add(box(1.8, 0.06, 15.2, C.road, 0, 0, 0, { cast: false }));
-  scene.add(box(15.2, 0.06, 1.8, C.road, 0, 0, 0, { cast: false }));
-  for (let i = -7; i <= 7; i += 1.2) {
-    if (Math.abs(i) < 1.1) continue;
-    scene.add(box(0.08, 0.02, 0.5, C.line, 0, 0.06, i, { cast: false }));
-    scene.add(box(0.5, 0.02, 0.08, C.line, i, 0.06, 0, { cast: false }));
+  // eiland: één strakke plaat, grasbovenkant en een effen zijkant
+  const S = 15.2, H = S / 2;
+  scene.add(box(S, 1.5, S, C.dirt, 0, -1.6, 0, { cast: false }));
+  scene.add(box(S, 0.1, S, C.grass, 0, -0.1, 0, { cast: false }));
+  // wegen (licht verzonken t.o.v. de kavels) met witte stippellijnen
+  scene.add(box(1.8, 0.04, S, C.road, 0, 0, 0, { cast: false }));
+  scene.add(box(S, 0.04, 1.8, C.road, 0, 0, 0, { cast: false }));
+  for (let i = 1.6; i < H - 0.3; i += 1.0) for (const sg of [-1, 1]) {
+    scene.add(box(0.07, 0.01, 0.45, C.line, 0, 0.04, sg * i, { cast: false }));
+    scene.add(box(0.45, 0.01, 0.07, C.line, sg * i, 0.04, 0, { cast: false }));
   }
-  // zebrapad op de kruising
-  for (let i = -0.6; i <= 0.6; i += 0.3) scene.add(box(0.16, 0.02, 0.5, C.line, i, 0.06, 1.25, { cast: false }));
-  // stoepen rond de kavels
-  Object.values(PLOTS).forEach(([x, z]) => scene.add(box(5.2, 0.08, 5.2, C.stone, x, 0, z, { cast: false })));
-  // park: iets donkerder gras met een pad
-  scene.add(box(5.2, 0.05, 5.2, C.grass2, PARK[0], 0, PARK[1], { cast: false }));
-  scene.add(box(0.5, 0.03, 5.2, 0xE4D3B0, PARK[0], 0.05, PARK[1], { cast: false }));
-  scene.add(box(5.2, 0.03, 0.5, 0xE4D3B0, PARK[0], 0.05, PARK[1], { cast: false }));
-
-  // vaste boompjes op de hoeken, zodat het nooit kaal is
-  [[-7, -7], [7, -7], [-7, 7], [7, 7], [-7, 0.0 - 2.5], [7, 2.5]].forEach(([x, z], i) => scene.add(tree(x, z, i % 2 ? 'pine' : 'tree', 0.8)));
+  // zebrapaden aan alle vier kanten van de kruising
+  for (let k = -0.6; k <= 0.61; k += 0.3) {
+    scene.add(box(0.14, 0.01, 0.42, C.line, k, 0.04, 1.15, { cast: false }));
+    scene.add(box(0.14, 0.01, 0.42, C.line, k, 0.04, -1.15, { cast: false }));
+    scene.add(box(0.42, 0.01, 0.14, C.line, 1.15, 0.04, k, { cast: false }));
+    scene.add(box(0.42, 0.01, 0.14, C.line, -1.15, 0.04, k, { cast: false }));
+  }
+  // vier gelijke blokken: stoeprand + kavel (gebouwen) of gras (park)
+  const Q = (H - 0.9); // breedte van een blok
+  const centers = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+  centers.forEach(([sx, sz]) => {
+    const cx = sx * (0.9 + Q / 2), cz = sz * (0.9 + Q / 2);
+    const isPark = sx === 1 && sz === 1;
+    scene.add(box(Q, 0.12, Q, 0xD9D6CF, cx, 0, cz, { cast: false }));               // stoeprand
+    scene.add(box(Q - 0.3, 0.13, Q - 0.3, isPark ? C.grass2 : C.stone, cx, 0, cz, { cast: false }));
+    if (isPark) {
+      scene.add(box(0.45, 0.005, Q - 0.3, 0xE8DCC2, cx, 0.13, cz, { cast: false }));
+      scene.add(box(Q - 0.3, 0.005, 0.45, 0xE8DCC2, cx, 0.13, cz, { cast: false }));
+    }
+  });
+  // boompjes in nette rijen langs de buitenrand
+  [-6.75, 6.75].forEach(x => [-6.75, 6.75].forEach(z => scene.add(tree(x, z, 'tree', 0.7))));
 
   // auto's
   [[0xFF6B6B, 'x', 0.45, 2.2], [0x4D96FF, 'z', -0.45, 1.7], [0xFFD93D, 'x', -0.45, 1.4]].forEach(([col, axis, lane, speed], i) => {
@@ -181,25 +190,13 @@ function buildWorld() {
     cars.push({ mesh: g, axis, lane, speed: speed * (lane < 0 ? 1 : 1), p: -7 + i * 5 });
   });
 
-  // wolken
-  for (let i = 0; i < 4; i++) {
-    const g = new THREE.Group();
-    const m = new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.85 });
-    [[0, 0, 0, 1], [0.9, -0.1, 0.2, 0.75], [-0.9, -0.15, -0.1, 0.7], [0.3, 0.4, 0, 0.7]].forEach(([x, y, z, r]) => {
-      const s = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), m); s.position.set(x, y, z); g.add(s);
-    });
-    g.position.set(-20 + i * 11, 10 + (i % 2) * 1.5, -8 + i * 3);
-    g.userData.s = 0.4 + i * 0.12;
-    scene.add(g); clouds.push(g);
-  }
-
   // selectiering
   selRing = new THREE.Mesh(new THREE.RingGeometry(2.55, 2.75, 48), new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.6 }));
   selRing.rotation.x = -Math.PI / 2; selRing.position.y = 0.1; selRing.visible = false;
   scene.add(selRing);
 
   decorGroup = new THREE.Group(); scene.add(decorGroup);
-  Object.keys(PLOTS).forEach(k => { groups[k] = new THREE.Group(); groups[k].position.set(PLOTS[k][0], 0.08, PLOTS[k][1]); groups[k].userData.key = k; scene.add(groups[k]); });
+  Object.keys(PLOTS).forEach(k => { groups[k] = new THREE.Group(); groups[k].position.set(PLOTS[k][0], 0.13, PLOTS[k][1]); groups[k].userData.key = k; scene.add(groups[k]); });
 }
 
 // ---------- decoratie ----------
@@ -212,13 +209,13 @@ function tree(x, z, kind = 'tree', s = 1) {
     const c = new THREE.Mesh(new THREE.IcosahedronGeometry(0.5 * s, 0), mat(C.leaf)); c.position.y = 0.85 * s; c.castShadow = true; g.add(c);
     const c2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32 * s, 0), mat(0x7DD06A)); c2.position.set(0.25 * s, 1.15 * s, 0.1 * s); c2.castShadow = true; g.add(c2);
   }
-  g.position.set(x, 0.05, z);
-  g.rotation.y = (x * 7 + z * 3) % 6;
+  g.position.set(x, 0.13, z);
+  g.rotation.y = 0;
   return g;
 }
 function decorMesh(kind, x, z) {
   if (kind === 'tree' || kind === 'pine') return tree(x, z, kind, 1);
-  const g = new THREE.Group(); g.position.set(x, 0.06, z);
+  const g = new THREE.Group(); g.position.set(x, 0.13, z);
   if (kind === 'flowers') {
     g.add(cyl(0.42, 0.45, 0.08, 0x6DBE55, 0, 0, 0, 8));
     const cols = [0xFF6B9A, 0xFFD93D, 0xFFFFFF, 0xB18CFF, 0xFF8A5B];
@@ -433,7 +430,7 @@ export function select(key, notify = true) {
   selected = key;
   if (!key) { selRing.visible = false; return; }
   const [x, z] = PLOTS[key];
-  selRing.position.set(x, 0.13, z); selRing.visible = true;
+  selRing.position.set(x, 0.15, z); selRing.visible = true;
   if (notify) onSelect?.(key);
 }
 
