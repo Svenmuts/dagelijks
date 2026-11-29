@@ -166,3 +166,15 @@ html { background: #F3F4F7; }
 .tab.on::before { box-shadow: inset 0 1px 0 #fff, 0 1px 4px rgba(0, 0, 0, .06); }
 .focus .ctrl .start { background: var(--indigo); box-shadow: 0 4px 12px rgba(88, 86, 214, .25); }
 .ev { -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+
+/* sheet-kop zoals iOS 26: ronde icoonknoppen links/rechts, titel ertussen met ruimte */
+.sheet .bar { grid-template-columns: 44px 1fr 44px; gap: 12px; padding: 10px 16px 14px; }
+.sheet .bar h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet .bar .l, .sheet .bar .r {
+  width: 44px; height: 44px; padding: 0; border-radius: 50%;
+  display: grid; place-items: center;
+}
+.sheet .bar .l { color: var(--label); background: rgba(118, 118, 128, .12); box-shadow: none; }
+.sheet .bar .l svg { width: 18px; height: 18px; stroke-width: 2.4; }
+.sheet .bar .r svg { width: 20px; height: 20px; }
+.sheet .bar .r[disabled] { background: rgba(118, 118, 128, .12); color: var(--label-3); box-shadow: none; }

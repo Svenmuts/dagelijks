@@ -68,9 +68,9 @@ export function sheet(opts) {
   el.innerHTML = `
     <div class="grab"><i></i></div>
     <div class="bar">
-      <button class="l" data-sheet="left">${esc(opts.left ?? 'Annuleer')}</button>
+      <button class="l" data-sheet="left" aria-label="${esc(opts.left ?? 'Annuleer')}">${icon.x}</button>
       <h3>${esc(opts.title || '')}</h3>
-      ${opts.right ? `<button class="r" data-sheet="right">${esc(opts.right)}</button>` : '<span></span>'}
+      ${opts.right ? `<button class="r" data-sheet="right" aria-label="${esc(opts.right)}">${icon.check}</button>` : '<span></span>'}
     </div>
     <div class="body">${opts.body || ''}</div>`;
   layer().append(bd, el);
