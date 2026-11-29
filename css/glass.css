@@ -1,0 +1,140 @@
+/* ============ Liquid Glass-laag ============
+   Glazen, doorschijnende oppervlakken met lichtrand en zachte schaduw, op een zachte kleurrijke achtergrond. */
+:root {
+  --tabbar-h: 56px;
+  --glass-bg: rgba(255, 255, 255, .52);
+  --glass-strong: rgba(255, 255, 255, .72);
+  --glass-blur: saturate(190%) blur(22px);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 -1px 0 rgba(255, 255, 255, .35), inset 0 0 0 .5px rgba(255, 255, 255, .6);
+  --glass-shadow: 0 10px 30px rgba(31, 38, 90, .10), 0 1px 3px rgba(31, 38, 90, .06);
+  --radius: 22px;
+}
+
+/* zachte kleurvlekken achter alles, zodat het glas iets heeft om te breken */
+body {
+  background:
+    radial-gradient(60vw 50vh at 0% 0%, rgba(147, 197, 255, .45), transparent 70%),
+    radial-gradient(55vw 45vh at 100% 20%, rgba(255, 196, 160, .40), transparent 70%),
+    radial-gradient(70vw 50vh at 30% 100%, rgba(196, 181, 255, .40), transparent 70%),
+    #EEF0F7;
+  background-attachment: fixed;
+}
+html { background: #EEF0F7; }
+
+.lg {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-edge), var(--glass-shadow);
+}
+
+/* ---------- zwevende tabbalk ---------- */
+.tabbar {
+  left: 14px; right: 14px;
+  bottom: max(10px, calc(var(--safe-b) - 14px));
+  height: 64px; padding: 6px;
+  border: 0; border-radius: 32px;
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-edge), 0 12px 36px rgba(31, 38, 90, .16);
+}
+.tab { position: relative; height: 52px; border-radius: 26px; color: #3C3C43; font-size: 10px; z-index: 0; }
+.tab svg { width: 24px; height: 24px; }
+.tab::before {
+  content: ""; position: absolute; inset: 0; border-radius: 26px; z-index: -1;
+  background: rgba(255, 255, 255, .0); transition: background .3s var(--ease), box-shadow .3s var(--ease), transform .3s var(--ease);
+  transform: scale(.85);
+}
+.tab.on { color: var(--blue); }
+.tab.on::before {
+  background: rgba(255, 255, 255, .7); transform: scale(1);
+  box-shadow: inset 0 1px 0 #fff, 0 2px 10px rgba(31, 38, 90, .10);
+}
+.view { padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + 40px); }
+
+/* ---------- oppervlakken ---------- */
+.card, .list, .stat, .big-btn, .ex, .slider-wrap, .form-group, .habit:not(.add):not(.on), .energy button, .shop button, .strip {
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-edge), var(--glass-shadow);
+}
+.row { background: transparent; }
+.row:active:not(.static) { background: rgba(255, 255, 255, .55); }
+.form-group { border-radius: 18px; }
+.chip { background: var(--glass-strong); box-shadow: var(--glass-edge), 0 2px 8px rgba(31, 38, 90, .06); }
+.chip.on { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 4px 12px color-mix(in srgb, var(--c, var(--blue)) 35%, transparent); }
+
+/* knoppen */
+.circle-btn {
+  width: 40px; height: 40px;
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-edge), var(--glass-shadow);
+}
+.circle-btn.solid {
+  background: linear-gradient(180deg, #3D9BFF, #007AFF);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 -1px 0 rgba(0, 0, 0, .1), 0 6px 16px rgba(0, 122, 255, .35);
+}
+.pill-btn { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), var(--glass-shadow); }
+.pill-btn.blue {
+  background: linear-gradient(180deg, #3D9BFF, #007AFF);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 8px 20px rgba(0, 122, 255, .3);
+}
+.pill-btn.tinted {
+  background: color-mix(in srgb, var(--c, var(--blue)) 14%, rgba(255, 255, 255, .6));
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-edge);
+}
+.hero, .focus-card { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 12px 30px rgba(88, 86, 214, .25); }
+.hero .pill-btn, .focus-card .go { background: rgba(255, 255, 255, .85); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+
+/* segmented control */
+.seg { background: rgba(118, 118, 128, .14); border-radius: 99px; padding: 3px; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .06); }
+.seg button { height: 32px; border-radius: 99px; }
+.seg .thumb { top: 3px; bottom: 3px; left: 3px; border-radius: 99px; background: rgba(255, 255, 255, .92); box-shadow: inset 0 1px 0 #fff, 0 3px 10px rgba(31, 38, 90, .14); }
+
+/* ---------- sheets: zwevend glas ---------- */
+.backdrop { background: rgba(20, 24, 60, .18); }
+.sheet {
+  left: 8px; right: 8px; bottom: 8px;
+  border-radius: 34px;
+  background: rgba(242, 243, 250, .78);
+  -webkit-backdrop-filter: saturate(190%) blur(30px); backdrop-filter: saturate(190%) blur(30px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 -6px 40px rgba(31, 38, 90, .18);
+  max-height: calc(100% - var(--safe-t) - 26px);
+}
+.sheet.full { height: calc(100% - var(--safe-t) - 26px); }
+.sheet .body { padding-bottom: calc(var(--safe-b) + 16px); }
+.sheet .bar .l, .sheet .bar .r {
+  height: 36px; padding: 0 14px; border-radius: 99px;
+  background: rgba(255, 255, 255, .7); box-shadow: var(--glass-edge), 0 2px 8px rgba(31, 38, 90, .08);
+}
+.sheet .bar .r:not([disabled]) { background: linear-gradient(180deg, #3D9BFF, #007AFF); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 4px 12px rgba(0, 122, 255, .3); }
+
+/* toast */
+.toast { background: rgba(255, 255, 255, .7); box-shadow: var(--glass-edge), 0 10px 30px rgba(31, 38, 90, .15); }
+
+/* ---------- stad ---------- */
+.glass { background: var(--glass-bg); box-shadow: var(--glass-edge), var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+.city-panel { border-radius: 30px; bottom: calc(var(--tabbar-h) + var(--safe-b) + 18px); }
+.bld button { background: rgba(255, 255, 255, .55); border-radius: 20px; box-shadow: var(--glass-edge); }
+
+/* ---------- agenda ---------- */
+.view:has(> .cal) { background: transparent; }
+.cal-sticky {
+  background: rgba(246, 247, 252, .9);
+  -webkit-backdrop-filter: saturate(190%) blur(24px); backdrop-filter: saturate(190%) blur(24px);
+  border-bottom: 0; box-shadow: 0 .5px 0 rgba(0, 0, 0, .08), 0 8px 24px rgba(31, 38, 90, .06);
+}
+.cal-link { background: rgba(255, 255, 255, .6); box-shadow: var(--glass-edge), 0 2px 8px rgba(31, 38, 90, .08); }
+.cal-today {
+  background: rgba(255, 255, 255, .65); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-edge), var(--glass-shadow);
+  bottom: calc(var(--tabbar-h) + var(--safe-b) + 18px);
+}
+.view:has(> .cal) .list { box-shadow: var(--glass-edge), var(--glass-shadow); }
+.ev { -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); background: color-mix(in srgb, var(--c) 18%, rgba(255, 255, 255, .7)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7); }
+
+/* focus */
+.focus { background: radial-gradient(80vw 60vh at 50% 30%, rgba(160, 150, 255, .35), transparent 70%), linear-gradient(180deg, #F2F1FF, #FAFAFF); }
+.focus .picker button, .focus .ctrl .sec { background: rgba(255, 255, 255, .7); box-shadow: var(--glass-edge), var(--glass-shadow); }
+.focus .ctrl .start { background: linear-gradient(180deg, #7472F0, #5856D6); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 10px 24px rgba(88, 86, 214, .35); }
