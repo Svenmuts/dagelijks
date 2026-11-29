@@ -178,3 +178,82 @@ html { background: #F3F4F7; }
 .sheet .bar .l svg { width: 18px; height: 18px; stroke-width: 2.4; }
 .sheet .bar .r svg { width: 20px; height: 20px; }
 .sheet .bar .r[disabled] { background: rgba(118, 118, 128, .12); color: var(--label-3); box-shadow: none; }
+
+/* ============ Animaties ============ */
+:root { --spring: cubic-bezier(.34, 1.4, .5, 1); }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
+.view.enter > *:nth-child(2) { animation-delay: .04s; }
+.view.enter > *:nth-child(3) { animation-delay: .08s; }
+.view.enter > *:nth-child(4) { animation-delay: .12s; }
+.view.enter > *:nth-child(5) { animation-delay: .16s; }
+.view.enter > *:nth-child(6) { animation-delay: .19s; }
+.view.enter > *:nth-child(n+7) { animation-delay: .22s; }
+
+/* tab-indicator die meeschuift */
+.tab.on::before { background: transparent !important; box-shadow: none !important; }
+.tab-ind {
+  position: absolute; top: 6px; left: 6px; height: 52px; width: calc((100% - 12px) / 5);
+  border-radius: 26px; background: rgba(255, 255, 255, .75);
+  box-shadow: inset 0 1px 0 #fff, 0 1px 6px rgba(0, 0, 0, .08);
+  transition: transform .5s var(--spring);
+  pointer-events: none;
+}
+.tab { z-index: 1; }
+.tab.on svg { animation: tabBounce .5s var(--spring); }
+@keyframes tabBounce { 0% { transform: scale(.8); } 100% { transform: scale(1); } }
+
+/* segmented: zachte veer */
+.seg .thumb { transition: transform .45s var(--spring); }
+
+/* afvinken */
+@keyframes pop { 0% { transform: scale(.6); } 55% { transform: scale(1.22); } 100% { transform: scale(1); } }
+@keyframes ripple { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c, var(--blue)) 45%, transparent); } to { box-shadow: 0 0 0 14px transparent; } }
+@keyframes strike { from { opacity: .3; transform: translateX(-4px); } to { opacity: 1; transform: none; } }
+.row.pop .check, .ev.pop .check { animation: pop .45s var(--spring), ripple .6s ease-out; }
+.row.pop.done .title { animation: strike .35s var(--ease); }
+.habit.pop { animation: pop .45s var(--spring); }
+.habit.pop.on .e { animation: pop .5s var(--spring) .05s both; }
+
+/* knoppen voelen veerkrachtig */
+.pill-btn, .circle-btn, .chip, .big-btn, .habit, .focus-card, .bld button, .cal-link, .cal-d .n { transition: transform .35s var(--spring), background .2s, color .2s, box-shadow .2s; }
+.pill-btn:active, .circle-btn:active, .big-btn:active, .focus-card:active { transform: scale(.94); transition-duration: .1s; }
+.chip:active, .cal-d:active .n { transform: scale(.9); transition-duration: .1s; }
+.cal-d.sel .n { animation: pop .4s var(--spring); }
+
+/* sheets openen met een veer */
+.sheet { transition: transform .55s var(--spring); }
+.sheet:not(.show) { transition: transform .35s var(--ease); }
+
+/* voortgangsring tekent zich bij binnenkomst */
+@keyframes ringIn { from { stroke-dashoffset: var(--full); } }
+.view.enter .ring .fg { animation: ringIn 1s var(--ease) .15s both; }
+.view.enter .progress i { animation: grow .9s var(--ease) both; transform-origin: left; }
+@keyframes grow { from { transform: scaleX(0); } }
+.view.enter .bars .b i { animation: barUp .7s var(--spring) both; transform-origin: bottom; }
+.view.enter .bars .b:nth-child(2) i { animation-delay: .04s; }
+.view.enter .bars .b:nth-child(3) i { animation-delay: .08s; }
+.view.enter .bars .b:nth-child(4) i { animation-delay: .12s; }
+.view.enter .bars .b:nth-child(5) i { animation-delay: .16s; }
+.view.enter .bars .b:nth-child(6) i { animation-delay: .2s; }
+.view.enter .bars .b:nth-child(7) i { animation-delay: .24s; }
+@keyframes barUp { from { transform: scaleY(0); } }
+
+/* agenda: dag inschuiven */
+@keyframes inR { from { opacity: 0; transform: translateX(40px); } }
+@keyframes inL { from { opacity: 0; transform: translateX(-40px); } }
+.timeline.in-r { animation: inR .4s var(--ease); }
+.timeline.in-l { animation: inL .4s var(--ease); }
+.cal-date.fade { animation: fadeUp .35s var(--ease); }
+.view.enter .ev { animation: fadeUp .4s var(--ease) both; }
+
+/* focus: de ring ademt rustig mee */
+@keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025); } }
+.focus .dial.running { animation: breathe 4s ease-in-out infinite; }
+.focus .dial.running .t b { animation: none; }
+
+/* toast stuitert binnen */
+.toast { transition: transform .6s var(--spring); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
+}

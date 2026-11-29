@@ -38,14 +38,19 @@ export function ring(p, size = 74, stroke = 8, color = 'var(--green)', label = '
   const r = (size - stroke) / 2, c = 2 * Math.PI * r;
   return `<div class="ring" style="--c:${color};width:${size}px;height:${size}px">
     <svg viewBox="0 0 ${size} ${size}"><circle class="bg" cx="${size / 2}" cy="${size / 2}" r="${r}" style="stroke-width:${stroke}"/>
-    <circle class="fg" cx="${size / 2}" cy="${size / 2}" r="${r}" style="stroke-width:${stroke}" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - Math.min(1, p))}"/></svg>
+    <circle class="fg" cx="${size / 2}" cy="${size / 2}" r="${r}" style="stroke-width:${stroke}" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - Math.min(1, p))}" style="--full:${c};stroke-width:${stroke}"/></svg>
     <div class="val">${label}</div></div>`;
 }
 
+const segPrev = {};
 export function segmented(options, value, name) {
   const i = Math.max(0, options.findIndex(o => o[0] === value));
+  const from = segPrev[name] ?? i; segPrev[name] = i;
+  if (from !== i) requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.querySelectorAll(`[data-seg="${name}"] .thumb`).forEach(t => t.style.transform = `translateX(${i * 100}%)`);
+  }));
   return `<div class="seg" data-seg="${name}">
-    <span class="thumb" style="width:calc((100% - 4px) / ${options.length});transform:translateX(${i * 100}%)"></span>
+    <span class="thumb" style="width:calc((100% - 6px) / ${options.length});transform:translateX(${from * 100}%)"></span>
     ${options.map(([v, l]) => `<button data-segval="${v}" class="${v === value ? 'on' : ''}">${l}</button>`).join('')}
   </div>`;
 }

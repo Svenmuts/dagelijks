@@ -56,7 +56,7 @@ function draw() {
       <div class="top"><button data-close>Verberg</button><span class="muted" style="font-size:15px">${f.pausedLeft != null ? 'Gepauzeerd' : 'Bezig'}</span></div>
       <div class="spacer" style="flex:.6"></div>
       <h2>${esc(subj?.name || 'Focus')}</h2><div class="subj">${f.minutes} minuten focus</div>
-      <div class="dial"><svg viewBox="0 0 300 300"><circle class="bg" cx="150" cy="150" r="${R}"/>
+      <div class="dial ${f.pausedLeft == null ? 'running' : ''}"><svg viewBox="0 0 300 300"><circle class="bg" cx="150" cy="150" r="${R}"/>
         <circle class="fg" cx="150" cy="150" r="${R}" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - ms / total)}" style="stroke:${subj?.color || 'var(--indigo)'}"/></svg>
         <div class="t"><b data-left>${mmss(ms)}</b><span>${f.pausedLeft != null ? 'tik op hervat' : 'nog te gaan'}</span></div></div>
       <div class="spacer"></div>

@@ -30,7 +30,7 @@ export function itemRow(it, opts = {}) {
       <div class="main"><div class="title">${esc(it.title)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>
       <span class="tag" style="--c:${a.color}">Afspraak</span></button>`;
   }
-  return `<div class="row ${it.done ? 'done' : ''} ${isOver ? 'overdue' : ''}" data-edit="${it.id}" role="button" tabindex="0">
+  return `<div class="row ${it.done ? 'done' : ''} ${isOver ? 'overdue' : ''} ${S.isRecent(it.id) ? 'pop' : ''}" data-edit="${it.id}" role="button" tabindex="0">
     <button data-toggle="${it.id}" aria-label="${it.done ? 'Markeer als open' : 'Afvinken'}">${checkbox(it.done, a.color)}</button>
     <div class="main"><div class="title">${esc(it.title)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>
     ${it.top ? '<span class="tag" style="--c:var(--orange)">Top 3</span>' : `<span class="dot" style="--c:${a.color}"></span>`}
@@ -80,7 +80,7 @@ export function render(root) {
     ${ci ? `
       <div class="section-title">Top 3 ${ds.complete ? '<small>Dag voltooid 🎉</small>' : checkinOpen() ? `<button class="link" data-checkin>Wijzig</button>` : ''}</div>
       ${top.length ? `<div class="list top3">${top.map((it, i) => `
-        <div class="row ${it.done ? 'done' : ''}" data-edit="${it.id}" role="button" tabindex="0">
+        <div class="row ${it.done ? 'done' : ''} ${S.isRecent(it.id) ? 'pop' : ''}" data-edit="${it.id}" role="button" tabindex="0">
           <button data-toggle="${it.id}" aria-label="Afvinken">${checkbox(it.done, 'var(--orange)', 'big')}</button>
           <div class="main"><div class="title" style="font-weight:500">${esc(it.title)}</div></div>
           <span class="num">${i + 1}</span>
@@ -105,7 +105,7 @@ export function render(root) {
 
     <div class="section-title">Gewoontes <small>${hDone}/${habits.length}</small></div>
     <div class="habits">
-      ${habits.map(h => `<button class="habit ${S.habitDone(d, h.id) ? 'on' : ''}" data-habit="${h.id}">
+      ${habits.map(h => `<button class="habit ${S.habitDone(d, h.id) ? 'on' : ''} ${S.isRecent('h' + h.id) ? 'pop' : ''}" data-habit="${h.id}">
         <span class="e">${h.emoji}</span><span class="n">${esc(h.title)}</span></button>`).join('')}
       <button class="habit add" data-newhabit><span class="e" style="background:none">${icon.plus}</span><span class="n">Nieuwe</span></button>
     </div>

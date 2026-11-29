@@ -5,7 +5,8 @@ import { itemSheet } from '../sheets.js';
 import { itemRow } from './today.js';
 
 const HOUR = 56; // px per uur
-const ui = { mode: 'day', sel: null, month: null, scrollTo: true };
+const ui = { mode: 'day', sel: null, month: null, scrollTo: true, dir: 0 };
+const go = (d, r) => { ui.dir = d > ui.sel ? 1 : d < ui.sel ? -1 : 0; ui.sel = d; };
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
@@ -64,7 +65,7 @@ function dayView(t) {
         </div>
       </div>
       ${strip(t)}
-      <div class="cal-date">${cap(S.longDate(d))} ${S.parse(d).getFullYear()}</div>
+      <div class="cal-date ${ui.dir ? 'fade' : ''}">${cap(S.longDate(d))} ${S.parse(d).getFullYear()}</div>
     ${allDay.length || dls.length ? `<div class="cal-allday"><span class="lbl">hele dag</span><div class="chips-col">
       ${dls.map(x => { const sj = S.subject(x.subjectId); return `<div class="ad ${x.done ? 'done' : ''}" style="--c:var(--red)">🎯 ${esc(x.title)}${sj ? ` · ${esc(sj.name)}` : ''}</div>`; }).join('')}
       ${allDay.map(i => `<div class="ad ${i.done ? 'done' : ''} ${i.kind}" style="--c:${colorOf(i)}" data-edit="${i.id}">
@@ -72,11 +73,11 @@ function dayView(t) {
     </div></div>` : ''}
     </div>
 
-    <div class="timeline" style="height:${24 * HOUR + 24}px" data-timeline>
+    <div class="timeline ${ui.dir > 0 ? 'in-r' : ui.dir < 0 ? 'in-l' : ''}" style="height:${24 * HOUR + 24}px" data-timeline>
       ${Array.from({ length: 25 }, (_, h) => `<div class="hr" style="top:${h * HOUR + 12}px"><span ${d === t && Math.abs(nowMin - h * 60) < 12 ? 'class="hide"' : ''}>${String(h % 24).padStart(2, '0')}:00</span></div>`).join('')}
       ${blocks.map(b => {
         const c = colorOf(b.it), h = Math.max(24, (b.e - b.s) / 60 * HOUR - 2);
-        return `<div class="ev ${b.it.kind} ${b.it.done ? 'done' : ''} ${h < 40 ? 'short' : ''}" data-edit="${b.it.id}"
+        return `<div class="ev ${b.it.kind} ${b.it.done ? 'done' : ''} ${h < 40 ? 'short' : ''} ${S.isRecent(b.it.id) ? 'pop' : ''}" data-edit="${b.it.id}"
           style="--c:${c};top:${b.s / 60 * HOUR + 13}px;height:${h}px;left:calc(56px + (100% - 60px) * ${b.col / b.cols});width:calc((100% - 60px) / ${b.cols} - 2px)">
           ${b.it.kind === 'task' ? `<button data-toggle="${b.it.id}" aria-label="Afvinken">${checkbox(b.it.done, c)}</button>` : ''}
           <div class="tx"><b>${esc(b.it.title)}</b>${h >= 40 ? `<span>${b.it.time}${b.it.end ? '–' + b.it.end : ''}</span>` : ''}</div></div>`;
@@ -152,6 +153,7 @@ export function render(root) {
   root.innerHTML = `<div class="cal">${ui.mode === 'day' ? dayView(t) : ui.mode === 'month' ? monthView(t) : laterView()}</div>
     ${ui.mode !== 'later' && ui.sel !== t ? `<button class="cal-today" data-today>Vandaag</button>` : ''}`;
 
+  ui.dir = 0;
   if (ui.mode === 'day' && ui.scrollTo) {
     ui.scrollTo = false;
     const tl = $('[data-timeline]', root);
@@ -172,7 +174,7 @@ export function render(root) {
       if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
       const dir = dx < 0 ? 1 : -1;
       if (ui.mode === 'month') { const d = S.parse(ui.month); d.setMonth(d.getMonth() + dir); ui.month = S.iso(d); }
-      else ui.sel = S.addDays(ui.sel, el.classList.contains('cal-week') ? dir * 7 : dir);
+      else go(S.addDays(ui.sel, el.classList.contains('cal-week') ? dir * 7 : dir));
       ui.scrollTo = ui.mode === 'day' && !el.classList.contains('cal-week') ? false : ui.scrollTo;
       render(root);
     });
@@ -183,7 +185,7 @@ export function render(root) {
     const tog = tg.closest('[data-toggle]');
     if (tog) { e.stopPropagation(); return S.toggleItem(tog.dataset.toggle); }
     const day = tg.closest('[data-day]');
-    if (day) { ui.sel = day.dataset.day; ui.scrollTo = true; return render(root); }
+    if (day) { go(day.dataset.day); ui.scrollTo = true; return render(root); }
     const md = tg.closest('[data-mday]');
     if (md) {
       if (md.dataset.mday === ui.sel) { ui.mode = 'day'; ui.scrollTo = true; }
@@ -196,7 +198,7 @@ export function render(root) {
     if (tg.closest('[data-year]')) return; // jaarweergave: later
     if (tg.closest('[data-later]')) { ui.mode = 'later'; root.scrollTop = 0; return render(root); }
     if (tg.closest('[data-backday]')) { ui.mode = 'day'; ui.scrollTo = true; return render(root); }
-    if (tg.closest('[data-today]')) { ui.sel = t; ui.month = t.slice(0, 8) + '01'; ui.scrollTo = true; return render(root); }
+    if (tg.closest('[data-today]')) { go(t); ui.month = t.slice(0, 8) + '01'; ui.scrollTo = true; return render(root); }
     if (tg.closest('[data-addlater]')) return itemSheet({ date: null });
     if (tg.closest('[data-add]')) return itemSheet({ date: ui.sel, kind: 'event' });
     const pl = tg.closest('[data-plan]');

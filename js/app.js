@@ -31,11 +31,14 @@ function go(name, keepScroll = false) {
   const y = view.scrollTop;
   tab[3].render(view);
   view.scrollTop = same || keepScroll ? y : (scrolls[current] || 0);
+  if (!same) { view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter'); }
   bar.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === current));
+  const idx = TABS.findIndex(t => t[0] === current);
+  bar.querySelector('.tab-ind').style.transform = `translateX(${idx * 100}%)`;
   try { sessionStorage.setItem('tab', current); } catch { }
 }
 
-bar.innerHTML = TABS.map(([k, l, ic]) => `<button class="tab" data-tab="${k}" aria-label="${l}">${ic}<span>${l}</span></button>`).join('');
+bar.innerHTML = '<span class="tab-ind" aria-hidden="true"></span>' + TABS.map(([k, l, ic]) => `<button class="tab" data-tab="${k}" aria-label="${l}">${ic}<span>${l}</span></button>`).join('');
 bar.addEventListener('click', e => {
   const b = e.target.closest('[data-tab]'); if (!b) return;
   if (b.dataset.tab === current) view.scrollTo({ top: 0, behavior: 'smooth' });

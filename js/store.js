@@ -212,7 +212,11 @@ export function deleteItem(id) {
   state.items = state.items.filter(i => i.id !== id); save();
 }
 const xpFor = it => (it.top ? 15 : 10);
+export const recent = { id: null, at: 0 };
+const mark = id => { recent.id = id; recent.at = Date.now(); };
+export const isRecent = id => recent.id === id && Date.now() - recent.at < 900;
 export function toggleItem(id) {
+  mark(id);
   const it = state.items.find(i => i.id === id); if (!it) return;
   it.done = !it.done; it.doneAt = it.done ? Date.now() : null;
   touch(AREA_BUILDING[it.area] || 'office', it.done ? xpFor(it) : -xpFor(it));
@@ -263,6 +267,7 @@ function checkDayComplete(d) {
 export const habitsOn = d => state.habits.filter(h => h.days.includes(dow(d)));
 export const habitDone = (d, id) => (state.habitLog[d] || []).includes(id);
 export function toggleHabit(d, id) {
+  mark('h' + id);
   const log = state.habitLog[d] || (state.habitLog[d] = []);
   const i = log.indexOf(id);
   if (i >= 0) { log.splice(i, 1); touch('office', -5); }
