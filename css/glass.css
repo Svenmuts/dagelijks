@@ -138,3 +138,31 @@ html { background: #EEF0F7; }
 .focus { background: radial-gradient(80vw 60vh at 50% 30%, rgba(160, 150, 255, .35), transparent 70%), linear-gradient(180deg, #F2F1FF, #FAFAFF); }
 .focus .picker button, .focus .ctrl .sec { background: rgba(255, 255, 255, .7); box-shadow: var(--glass-edge), var(--glass-shadow); }
 .focus .ctrl .start { background: linear-gradient(180deg, #7472F0, #5856D6); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 10px 24px rgba(88, 86, 214, .35); }
+
+/* ============ Rustig & clean ============
+   Minder kleur, minder schaduw: glas alleen waar het iets toevoegt (tabbalk, sheets, kop). */
+:root {
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 4px 14px rgba(0, 0, 0, .04);
+  --glass-strong: rgba(255, 255, 255, .86);
+}
+body {
+  background:
+    radial-gradient(80vw 50vh at 10% 0%, rgba(210, 225, 245, .55), transparent 70%),
+    radial-gradient(80vw 50vh at 90% 100%, rgba(228, 224, 245, .45), transparent 70%),
+    #F3F4F7;
+}
+html { background: #F3F4F7; }
+.card, .list, .stat, .big-btn, .ex, .slider-wrap, .form-group, .habit:not(.add):not(.on), .energy button, .shop button, .strip {
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .04), var(--glass-shadow);
+}
+.chip { box-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .06); }
+.chip.on { box-shadow: none; }
+.circle-btn.solid, .pill-btn.blue, .sheet .bar .r:not([disabled]) { background: var(--blue); box-shadow: 0 2px 8px rgba(0, 122, 255, .22); }
+.pill-btn { box-shadow: none; }
+.pill-btn.tinted { -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+.hero, .focus-card { box-shadow: 0 6px 18px rgba(88, 86, 214, .14); }
+.tabbar { box-shadow: var(--glass-edge), 0 8px 24px rgba(0, 0, 0, .08); }
+.tab.on::before { box-shadow: inset 0 1px 0 #fff, 0 1px 4px rgba(0, 0, 0, .06); }
+.focus .ctrl .start { background: var(--indigo); box-shadow: 0 4px 12px rgba(88, 86, 214, .25); }
+.ev { -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
