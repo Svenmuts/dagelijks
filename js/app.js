@@ -1,0 +1,81 @@
+import * as S from './store.js';
+import { icon, toast, confetti } from './ui.js';
+import * as Today from './views/today.js';
+import * as Agenda from './views/agenda.js';
+import * as Goals from './views/goals.js';
+import * as City from './views/city.js';
+import * as Profile from './views/profile.js';
+import { checkFocusFinished, openFocus } from './focus.js';
+import { reminderTick } from './notify.js';
+
+const TABS = [
+  ['today', 'Vandaag', icon.sun, Today],
+  ['agenda', 'Agenda', icon.cal, Agenda],
+  ['goals', 'Doelen', icon.target, Goals],
+  ['city', 'Stad', icon.city, City],
+  ['profile', 'Profiel', icon.person, Profile],
+];
+const view = document.getElementById('view');
+const bar = document.getElementById('tabbar');
+let current = null;
+const scrolls = {};
+
+function go(name, keepScroll = false) {
+  const tab = TABS.find(t => t[0] === name) || TABS[0];
+  if (current && current !== tab[0]) {
+    scrolls[current] = view.scrollTop;
+    TABS.find(t => t[0] === current)[3].unmount?.(view);
+  }
+  const same = current === tab[0];
+  current = tab[0];
+  const y = view.scrollTop;
+  tab[3].render(view);
+  view.scrollTop = same || keepScroll ? y : (scrolls[current] || 0);
+  bar.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === current));
+  try { sessionStorage.setItem('tab', current); } catch { }
+}
+
+bar.innerHTML = TABS.map(([k, l, ic]) => `<button class="tab" data-tab="${k}" aria-label="${l}">${ic}<span>${l}</span></button>`).join('');
+bar.addEventListener('click', e => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  if (b.dataset.tab === current) view.scrollTo({ top: 0, behavior: 'smooth' });
+  else go(b.dataset.tab);
+});
+
+// opnieuw tekenen bij elke wijziging; scrollpositie blijft
+let pending = false;
+S.subscribe(() => {
+  if (pending) return; pending = true;
+  queueMicrotask(() => { pending = false; go(current, true); });
+});
+
+// beloningen laten zien
+S.onReward(r => {
+  if (r.type === 'level') toast(`${S.BUILDINGS[r.building].name} is nu level ${r.level}!`, S.BUILDINGS[r.building].emoji);
+  else if (r.type === 'day') { confetti(); setTimeout(() => toast('Dag voltooid! +3 🪙 voor je stad', '🎉'), 300); }
+});
+
+// nieuwe dag? (app die de hele nacht open blijft)
+let lastDay = S.today();
+setInterval(() => {
+  reminderTick();
+  if (S.today() !== lastDay) { lastDay = S.today(); S.applyDecay(); go(current, true); }
+}, 30000);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  S.applyDecay(); checkFocusFinished(); reminderTick();
+  if (S.today() !== lastDay) { lastDay = S.today(); go('today'); Today.maybeAutoCheckin(); }
+});
+
+// start
+S.applyDecay();
+checkFocusFinished();
+let start = 'today';
+try { start = new URLSearchParams(location.search).get('tab') || sessionStorage.getItem('tab') || 'today'; } catch { }
+go(start);
+if (start === 'today') Today.maybeAutoCheckin();
+if (S.get().focus) setTimeout(openFocus, 300);
+
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw', e));
+}

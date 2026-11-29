@@ -1,0 +1,322 @@
+// Alle data staat lokaal op het toestel (localStorage). Geen account, geen server.
+const KEY = 'dagelijks.v1';
+
+export const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
+
+// ---------- datums ----------
+const pad = n => String(n).padStart(2, '0');
+export const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const today = () => iso(new Date());
+export const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+export const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
+export const diffDays = (a, b) => Math.round((parse(b) - parse(a)) / 864e5); // b - a
+export const weekStart = s => { const d = parse(s); const wd = (d.getDay() + 6) % 7; d.setDate(d.getDate() - wd); return iso(d); };
+export const weekDays = s => { const st = weekStart(s); return [0, 1, 2, 3, 4, 5, 6].map(i => addDays(st, i)); };
+export const dow = s => (parse(s).getDay() + 6) % 7; // 0 = maandag
+
+const DAGEN = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
+const DAGEN_K = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
+const MAANDEN = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
+export const dayName = s => DAGEN[dow(s)];
+export const dayShort = s => DAGEN_K[dow(s)];
+export const longDate = s => { const d = parse(s); return `${DAGEN[dow(s)]} ${d.getDate()} ${MAANDEN[d.getMonth()]}`; };
+export const shortDate = s => { const d = parse(s); return `${d.getDate()} ${MAANDEN[d.getMonth()].slice(0, 3)}`; };
+export const monthName = s => MAANDEN[parse(s).getMonth()];
+export const relDay = s => {
+  const n = diffDays(today(), s);
+  if (n === 0) return 'Vandaag';
+  if (n === 1) return 'Morgen';
+  if (n === -1) return 'Gisteren';
+  if (n > 1 && n < 7) return DAGEN[dow(s)][0].toUpperCase() + DAGEN[dow(s)].slice(1);
+  return shortDate(s);
+};
+export const fmtMin = m => {
+  m = Math.round(m);
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60), r = m % 60;
+  return r ? `${h}u ${r}m` : `${h} uur`;
+};
+export const hours1 = m => (Math.round(m / 6) / 10).toLocaleString('nl-NL');
+
+// ---------- stad ----------
+export const BUILDINGS = {
+  office: { name: 'Kantoor', area: 'plan', emoji: '🏢', color: '#007AFF', what: 'taken & gewoontes', fix: 'Rond een taak af' },
+  school: { name: 'School', area: 'study', emoji: '🏫', color: '#5856D6', what: 'focussessies & deadlines', fix: 'Doe een focussessie' },
+  gym:    { name: 'Sportschool', area: 'sport', emoji: '🏋️', color: '#FF9500', what: 'trainingen', fix: 'Log een training' },
+};
+export const AREA_BUILDING = { plan: 'office', study: 'school', sport: 'gym' };
+export const AREAS = {
+  plan:  { name: 'Planning', color: '#007AFF' },
+  study: { name: 'Studie', color: '#5856D6' },
+  sport: { name: 'Sport', color: '#FF9500' },
+};
+export const LEVELS = [0, 40, 120, 260, 460, 720, 1050]; // xp-grens per level (0 = bouwplaats)
+export const MAX_LEVEL = LEVELS.length - 1;
+export const levelOf = xp => { let l = 0; for (let i = 0; i < LEVELS.length; i++) if (xp >= LEVELS[i]) l = i; return l; };
+export const levelProgress = xp => {
+  const l = levelOf(xp);
+  if (l >= MAX_LEVEL) return 1;
+  return (xp - LEVELS[l]) / (LEVELS[l + 1] - LEVELS[l]);
+};
+export const DECAY_DAYS = 3;
+
+export const DECOR = [
+  { kind: 'tree',    name: 'Boom',      emoji: '🌳', price: 2 },
+  { kind: 'pine',    name: 'Den',       emoji: '🌲', price: 2 },
+  { kind: 'flowers', name: 'Bloemen',   emoji: '🌷', price: 1 },
+  { kind: 'bench',   name: 'Bankje',    emoji: '🪑', price: 3 },
+  { kind: 'lamp',    name: 'Lantaarn',  emoji: '🏮', price: 3 },
+  { kind: 'fountain',name: 'Fontein',   emoji: '⛲', price: 8 },
+];
+export const DECOR_SLOTS = 16;
+
+// ---------- standaarddata ----------
+const fresh = () => {
+  const t = today();
+  return {
+    v: 1,
+    created: t,
+    settings: { name: 'Sven', notifications: false, focusMinutes: 25 },
+    items: [],        // {id,title,kind:'task'|'event',date,time,end,area,done,doneAt,top,subjectId}
+    habits: [
+      { id: uid(), title: 'Water drinken', emoji: '💧', days: [0, 1, 2, 3, 4, 5, 6] },
+      { id: uid(), title: 'Stretchen', emoji: '🧘', days: [0, 1, 2, 3, 4, 5, 6] },
+      { id: uid(), title: 'Lezen', emoji: '📖', days: [0, 1, 2, 3, 4, 5, 6] },
+    ],
+    habitLog: {},     // datum -> [habitId]
+    checkins: {},     // datum -> {sleep, energy, at}
+    subjects: [
+      { id: 'geluid', name: 'Geluid', color: '#5856D6' },
+      { id: 'licht', name: 'Licht', color: '#FF9500' },
+      { id: 'podium', name: 'Podiumtechniek', color: '#34C759' },
+      { id: 'video', name: 'Video', color: '#FF2D55' },
+    ],
+    deadlines: [],    // {id,subjectId,title,date,done}
+    sessions: [],     // {id,subjectId,minutes,date,at}
+    workouts: [],     // {id,date,type:'gym'|'run',title,exercises:[{name,sets:[{reps,kg}]}],km,min,note}
+    city: {
+      coins: 3,
+      b: { office: { xp: 0, last: null, decay: 0 }, school: { xp: 0, last: null, decay: 0 }, gym: { xp: 0, last: null, decay: 0 } },
+      decor: [],      // {slot, kind}
+      completed: {},  // datum -> true (voltooide dag, beloning gegeven)
+    },
+    focus: null,      // lopende timer {subjectId, minutes, startedAt, endsAt, pausedLeft}
+    seen: {},         // eenmalige dingen (bv. check-in automatisch geopend)
+  };
+};
+
+let state = load();
+const subs = new Set();
+
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const s = JSON.parse(raw);
+      const f = fresh();
+      // nieuwe velden aanvullen bij updates
+      for (const k of Object.keys(f)) if (s[k] === undefined) s[k] = f[k];
+      s.settings = { ...f.settings, ...s.settings };
+      s.city = { ...f.city, ...s.city, b: { ...f.city.b, ...s.city.b } };
+      return s;
+    }
+  } catch (e) { console.warn('load', e); }
+  return fresh();
+}
+
+export const get = () => state;
+export function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { console.warn('save', e); }
+  subs.forEach(fn => fn(state));
+}
+export const subscribe = fn => (subs.add(fn), () => subs.delete(fn));
+export function update(fn) { fn(state); save(); }
+export function replaceAll(s) { state = s; save(); }
+export function resetAll() { state = fresh(); save(); }
+export const exportJSON = () => JSON.stringify(state, null, 2);
+
+// ---------- events voor beloningen ----------
+const rewardSubs = new Set();
+export const onReward = fn => rewardSubs.add(fn);
+const emit = r => rewardSubs.forEach(fn => fn(r));
+
+function touch(bKey, xp) {
+  const b = state.city.b[bKey];
+  const before = levelOf(b.xp);
+  b.xp = Math.max(0, b.xp + xp);
+  if (xp > 0) { b.last = today(); b.decay = 0; }
+  const after = levelOf(b.xp);
+  if (after > before) emit({ type: 'level', building: bKey, level: after });
+}
+
+// ---------- items ----------
+export function addItem(it) {
+  const item = { id: uid(), kind: 'task', date: null, time: null, end: null, area: 'plan', done: false, doneAt: null, top: false, subjectId: null, ...it };
+  state.items.push(item); save(); return item;
+}
+export function editItem(id, patch) { const it = state.items.find(i => i.id === id); if (it) Object.assign(it, patch); save(); }
+export function deleteItem(id) {
+  const it = state.items.find(i => i.id === id);
+  if (it && it.done) touch(AREA_BUILDING[it.area] || 'office', -xpFor(it));
+  state.items = state.items.filter(i => i.id !== id); save();
+}
+const xpFor = it => (it.top ? 15 : 10);
+export function toggleItem(id) {
+  const it = state.items.find(i => i.id === id); if (!it) return;
+  it.done = !it.done; it.doneAt = it.done ? Date.now() : null;
+  touch(AREA_BUILDING[it.area] || 'office', it.done ? xpFor(it) : -xpFor(it));
+  if (it.done) emit({ type: 'task', item: it });
+  checkDayComplete(it.date || today());
+  save();
+}
+export const itemsOn = d => state.items.filter(i => i.date === d)
+  .sort((a, b) => (a.kind === 'event' ? 0 : 1) - (b.kind === 'event' ? 0 : 1) || (a.time || '99').localeCompare(b.time || '99') || a.done - b.done);
+export const undated = () => state.items.filter(i => !i.date && !i.done);
+export const overdue = () => state.items.filter(i => i.kind === 'task' && !i.done && i.date && i.date < today());
+
+// ---------- check-in & voltooide dag ----------
+export function saveCheckin(d, { sleep, energy, top }) {
+  state.checkins[d] = { sleep, energy, at: Date.now() };
+  // top 3: bestaande top-items van vandaag bijwerken
+  const existing = state.items.filter(i => i.date === d && i.top);
+  existing.forEach(i => { if (!top.some(t => t.id === i.id)) i.top = false; });
+  top.forEach(t => {
+    if (!t.title.trim()) return;
+    if (t.id) { const it = state.items.find(i => i.id === t.id); if (it) { it.top = true; it.title = t.title.trim(); } }
+    else state.items.push({ id: uid(), kind: 'task', title: t.title.trim(), date: d, time: null, end: null, area: t.area || 'plan', done: false, doneAt: null, top: true, subjectId: null });
+  });
+  checkDayComplete(d);
+  save();
+}
+export const topOf = d => state.items.filter(i => i.date === d && i.top);
+
+export function dayStatus(d) {
+  const top = topOf(d);
+  const tasks = state.items.filter(i => i.date === d && i.kind === 'task');
+  const done = tasks.filter(i => i.done).length;
+  const checked = !!state.checkins[d];
+  const topDone = top.length > 0 && top.every(i => i.done);
+  return { checked, top, tasks, done, total: tasks.length, complete: checked && topDone };
+}
+function checkDayComplete(d) {
+  const st = dayStatus(d);
+  if (st.complete && !state.city.completed[d]) {
+    state.city.completed[d] = true;
+    state.city.coins += 3;
+    Object.keys(state.city.b).forEach(k => { if (state.city.b[k].last || k === 'office') touch(k, 10); });
+    emit({ type: 'day', date: d });
+  }
+}
+
+// ---------- gewoontes ----------
+export const habitsOn = d => state.habits.filter(h => h.days.includes(dow(d)));
+export const habitDone = (d, id) => (state.habitLog[d] || []).includes(id);
+export function toggleHabit(d, id) {
+  const log = state.habitLog[d] || (state.habitLog[d] = []);
+  const i = log.indexOf(id);
+  if (i >= 0) { log.splice(i, 1); touch('office', -5); }
+  else { log.push(id); touch('office', 5); emit({ type: 'habit' }); }
+  save();
+}
+export function habitStreak(id) {
+  const h = state.habits.find(x => x.id === id); if (!h) return 0;
+  let n = 0, d = today();
+  if (!habitDone(d, id)) d = addDays(d, -1);
+  for (let i = 0; i < 400; i++) {
+    if (h.days.includes(dow(d))) { if (habitDone(d, id)) n++; else break; }
+    d = addDays(d, -1);
+  }
+  return n;
+}
+
+// ---------- studie ----------
+export function addSession(subjectId, minutes) {
+  minutes = Math.round(minutes);
+  if (minutes < 1) return;
+  state.sessions.push({ id: uid(), subjectId, minutes, date: today(), at: Date.now() });
+  touch('school', minutes);
+  if (minutes >= 25) state.city.coins += 1;
+  emit({ type: 'focus', minutes });
+  save();
+}
+export const studyMinutes = (from, to, subjectId) => state.sessions
+  .filter(s => s.date >= from && s.date <= to && (!subjectId || s.subjectId === subjectId))
+  .reduce((a, s) => a + s.minutes, 0);
+export const subject = id => state.subjects.find(s => s.id === id);
+export function toggleDeadline(id) {
+  const d = state.deadlines.find(x => x.id === id); if (!d) return;
+  d.done = !d.done; touch('school', d.done ? 20 : -20);
+  if (d.done) emit({ type: 'task' });
+  save();
+}
+
+// ---------- sport ----------
+export function addWorkout(w) {
+  const wk = { id: uid(), date: today(), ...w };
+  state.workouts.push(wk);
+  touch('gym', 40);
+  emit({ type: 'workout' });
+  save();
+  return wk;
+}
+export function deleteWorkout(id) {
+  state.workouts = state.workouts.filter(w => w.id !== id);
+  touch('gym', -40); save();
+}
+export const workoutsIn = (from, to) => state.workouts.filter(w => w.date >= from && w.date <= to);
+
+// ---------- verval ----------
+// Na 3 dagen niets: gebouw ziet er verwaarloosd uit. Elke 3 dagen extra: één level terug.
+export function applyDecay() {
+  const t = today();
+  let changed = false;
+  for (const [k, b] of Object.entries(state.city.b)) {
+    if (!b.last) continue;
+    const idle = diffDays(b.last, t);
+    const steps = Math.floor(idle / DECAY_DAYS) - 1; // eerste 3 dagen alleen waarschuwing
+    while ((b.decay || 0) < steps) {
+      const l = levelOf(b.xp);
+      if (l > 1) b.xp = LEVELS[l - 1];
+      b.decay = (b.decay || 0) + 1; changed = true;
+    }
+  }
+  if (changed) save();
+}
+export function buildingState(k) {
+  const b = state.city.b[k];
+  const idle = b.last ? diffDays(b.last, today()) : null;
+  return {
+    ...b, level: levelOf(b.xp), progress: levelProgress(b.xp),
+    idle,
+    neglected: idle !== null && idle >= DECAY_DAYS,
+    daysLeft: idle === null ? null : Math.max(0, DECAY_DAYS - idle),
+  };
+}
+export function buyDecor(kind) {
+  const d = DECOR.find(x => x.kind === kind);
+  if (!d || state.city.coins < d.price) return false;
+  const used = new Set(state.city.decor.map(x => x.slot));
+  let slot = -1;
+  for (let i = 0; i < DECOR_SLOTS; i++) if (!used.has(i)) { slot = i; break; }
+  if (slot < 0) return false;
+  state.city.coins -= d.price;
+  state.city.decor.push({ slot, kind });
+  save(); return true;
+}
+
+// ---------- statistiek ----------
+export function activeDays() {
+  const set = new Set();
+  state.items.forEach(i => i.done && i.doneAt && set.add(iso(new Date(i.doneAt))));
+  state.sessions.forEach(s => set.add(s.date));
+  state.workouts.forEach(w => set.add(w.date));
+  Object.entries(state.habitLog).forEach(([d, l]) => l.length && set.add(d));
+  return set;
+}
+export function streak() {
+  const set = activeDays();
+  let d = today(), n = 0;
+  if (!set.has(d)) d = addDays(d, -1);
+  while (set.has(d)) { n++; d = addDays(d, -1); }
+  return n;
+}
