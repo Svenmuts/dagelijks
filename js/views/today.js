@@ -4,6 +4,9 @@ import { itemSheet, checkinSheet, habitSheet } from '../sheets.js';
 import { openFocus } from '../focus.js';
 
 const ENERGY = ['', '😴', '🥱', '🙂', '😊', '⚡'];
+// De ochtend-check-in kan alleen tot 11:00.
+export const CHECKIN_UNTIL = 11;
+export const checkinOpen = () => new Date().getHours() < CHECKIN_UNTIL;
 
 function greeting() {
   const h = new Date().getHours();
@@ -56,7 +59,7 @@ export function render(root) {
       <div class="actions"><button class="circle-btn solid" data-add aria-label="Toevoegen">${icon.plus}</button></div>
     </header>
 
-    ${!ci ? `
+    ${!ci && checkinOpen() ? `
       <section class="hero morning">
         <div class="sun"></div>
         <h2>${greeting()}, ${esc(st.settings.name)} 👋</h2>
@@ -66,15 +69,15 @@ export function render(root) {
       <section class="card summary">
         ${ring(pct, 74, 8, ds.complete ? 'var(--green)' : 'var(--blue)', `${Math.round(pct * 100)}%`)}
         <div class="stats">
-          <div class="mini"><div class="k">Slaap</div><div class="v">${String(ci.sleep).replace('.', ',')} uur</div></div>
-          <div class="mini"><div class="k">Energie</div><div class="v">${ENERGY[ci.energy] || '🙂'}</div></div>
+          <div class="mini"><div class="k">Slaap</div><div class="v">${ci ? String(ci.sleep).replace('.', ',') + ' uur' : '–'}</div></div>
+          <div class="mini"><div class="k">Energie</div><div class="v">${ci ? ENERGY[ci.energy] || '🙂' : '–'}</div></div>
           <div class="mini"><div class="k">Gedaan</div><div class="v">${doneAll}/${totalAll}</div></div>
           <div class="mini"><div class="k">Studie</div><div class="v">${S.fmtMin(studied)}</div></div>
         </div>
       </section>`}
 
     ${ci ? `
-      <div class="section-title">Top 3 ${ds.complete ? '<small>Dag voltooid 🎉</small>' : `<button class="link" data-checkin>Wijzig</button>`}</div>
+      <div class="section-title">Top 3 ${ds.complete ? '<small>Dag voltooid 🎉</small>' : checkinOpen() ? `<button class="link" data-checkin>Wijzig</button>` : ''}</div>
       ${top.length ? `<div class="list top3">${top.map((it, i) => `
         <div class="row ${it.done ? 'done' : ''}" data-edit="${it.id}" role="button" tabindex="0">
           <button data-toggle="${it.id}" aria-label="Afvinken">${checkbox(it.done, 'var(--orange)', 'big')}</button>
@@ -82,7 +85,7 @@ export function render(root) {
           <span class="num">${i + 1}</span>
         </div>`).join('')}</div>
         ${!ds.complete ? `<p class="foot-note">Rond je top 3 af voor een voltooide dag: +3 🪙 voor je stad.</p>` : ''}`
-      : `<div class="list"><button class="row" data-checkin style="--inset:16px"><div class="main muted">Nog geen top 3 gekozen</div><span class="trail">Kies ${icon.chev}</span></button></div>`}` : ''}
+      : checkinOpen() ? `<div class="list"><button class="row" data-checkin style="--inset:16px"><div class="main muted">Nog geen top 3 gekozen</div><span class="trail">Kies ${icon.chev}</span></button></div>` : ''}` : ''}
 
     <div class="section-title" style="margin-top:22px"></div>
     <button class="focus-card" data-focus>
@@ -112,7 +115,7 @@ export function render(root) {
     const tog = t.closest('[data-toggle]');
     if (tog) { e.stopPropagation(); S.toggleItem(tog.dataset.toggle); return; }
     if (t.closest('[data-add]')) return itemSheet({ date: d });
-    if (t.closest('[data-checkin]')) return checkinSheet();
+    if (t.closest('[data-checkin]')) return checkinOpen() ? checkinSheet() : render(root);
     if (t.closest('[data-focus]')) return openFocus();
     const hb = t.closest('[data-habit]');
     if (hb) return S.toggleHabit(d, hb.dataset.habit);
@@ -133,7 +136,7 @@ export function render(root) {
 
 export function maybeAutoCheckin() {
   const st = S.get(), d = S.today();
-  if (!st.checkins[d] && st.seen.autoCheckin !== d) {
+  if (checkinOpen() && !st.checkins[d] && st.seen.autoCheckin !== d) {
     S.update(s => { s.seen.autoCheckin = d; });
     setTimeout(() => checkinSheet(), 450);
   }

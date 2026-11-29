@@ -57,8 +57,10 @@ S.onReward(r => {
 
 // nieuwe dag? (app die de hele nacht open blijft)
 let lastDay = S.today();
+let lastOpen = Today.checkinOpen();
 setInterval(() => {
   reminderTick();
+  if (Today.checkinOpen() !== lastOpen) { lastOpen = Today.checkinOpen(); if (current === 'today') go(current, true); }
   if (S.today() !== lastDay) { lastDay = S.today(); S.applyDecay(); go(current, true); }
 }, 30000);
 document.addEventListener('visibilitychange', () => {
