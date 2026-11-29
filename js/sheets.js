@@ -12,6 +12,8 @@ export function itemSheet({ item, date, kind, time } = {}) {
   const it = item ? { ...item } : { kind: kind || 'task', title: '', date: date === undefined ? S.today() : date, time: time || null, end: time ? `${String(Math.min(23, +time.slice(0, 2) + 1)).padStart(2, '0')}:${time.slice(3)}` : null, area: 'plan', subjectId: null };
   const t = S.today();
   const when = () => it.date === null ? 'later' : it.date === t ? 'today' : it.date === S.addDays(t, 1) ? 'tomorrow' : 'pick';
+  const series = item ? S.seriesOf(item) : null;
+  let repeat = series ? series.rule : '';
 
   const render = el => {
     const w = when();
@@ -29,6 +31,8 @@ export function itemSheet({ item, date, kind, time } = {}) {
         ${w !== 'later' ? `<label class="field"><span>Datum</span><input type="date" id="f-date" value="${it.date || t}"></label>` : ''}
         ${w !== 'later' ? `<label class="field"><span>${it.kind === 'event' ? 'Begin' : 'Tijd (optioneel)'}</span><input type="time" id="f-time" value="${it.time || ''}"></label>` : ''}
         ${w !== 'later' && it.kind === 'event' ? `<label class="field"><span>Einde</span><input type="time" id="f-end" value="${it.end || ''}"></label>` : ''}
+        ${w !== 'later' && !series ? `<label class="field"><span>Herhaal</span><select id="f-rep"><option value="">Nooit</option>${Object.entries(S.REPEATS).map(([k, l]) => `<option value="${k}" ${repeat === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
+        ${series ? `<div class="field"><span>Herhaal</span><span style="margin-left:auto;color:var(--label-2)">${S.REPEATS[series.rule]}</span></div>` : ''}
         ${w === 'later' ? `<div class="field"><span class="muted" style="font-size:15px">Komt in je lijst “Later” in Agenda. Plan hem in wanneer je wilt.</span></div>` : ''}
       </div>
       <div class="form-label">Hoort bij</div>
@@ -44,6 +48,7 @@ export function itemSheet({ item, date, kind, time } = {}) {
     const ft = $('#f-time', el); if (ft) ft.onchange = () => { it.time = ft.value || null; if (it.kind === 'event' && it.time && !it.end) { const [h, m] = it.time.split(':').map(Number); it.end = `${String(Math.min(23, h + 1)).padStart(2, '0')}:${String(m).padStart(2, '0')}`; render(el); } };
     const fe = $('#f-end', el); if (fe) fe.onchange = () => { it.end = fe.value || null; };
     const fs = $('#f-subj', el); if (fs) fs.onchange = () => { it.subjectId = fs.value || null; };
+    const fr = $('#f-rep', el); if (fr) fr.onchange = () => { repeat = fr.value; };
     $$('[data-segval]', el).forEach(b => b.onclick = () => { it.kind = b.dataset.segval; if (it.kind === 'event' && it.date === null) it.date = t; render(el); });
     $$('[data-when]', el).forEach(b => b.onclick = () => {
       const k = b.dataset.when;
@@ -53,7 +58,13 @@ export function itemSheet({ item, date, kind, time } = {}) {
     });
     $$('[data-area]', el).forEach(b => b.onclick = () => { it.area = b.dataset.area; render(el); });
     const del = $('[data-del]', el);
-    if (del) del.onclick = () => { S.deleteItem(item.id); closeRef(); toast('Verwijderd', '🗑️'); };
+    if (del) del.onclick = () => {
+      if (!series) { S.deleteItem(item.id); closeRef(); toast('Verwijderd', '🗑️'); return; }
+      seriesChoice('Herhaling verwijderen', 'Verwijder alleen deze', 'Verwijder deze en alle volgende', true, all => {
+        if (all) S.endSeriesFrom(item.id); else S.deleteItem(item.id);
+        closeRef(); toast('Verwijderd', '🗑️');
+      });
+    };
   };
   let closeRef;
   sheet({
@@ -63,8 +74,30 @@ export function itemSheet({ item, date, kind, time } = {}) {
     onRight() {
       if (!it.title.trim()) return false;
       const data = { kind: it.kind, title: it.title.trim(), date: it.date, time: it.date ? it.time : null, end: it.kind === 'event' && it.date ? it.end : null, area: it.area, subjectId: it.area === 'study' ? it.subjectId : null };
-      if (item) S.editItem(item.id, data); else S.addItem(data);
+      if (item && series) {
+        seriesChoice('Herhaling wijzigen', 'Alleen deze', 'Deze en alle volgende', false, all => {
+          if (all) S.editSeriesFrom(item.id, data); else S.editItem(item.id, data);
+          closeRef(); toast('Bewaard', '✅');
+        });
+        return false;
+      }
+      if (item) S.editItem(item.id, data);
+      else if (repeat && data.date) { S.addSeries(data, repeat); toast(`${S.REPEATS[repeat]} ingepland`, '🔁'); return; }
+      else S.addItem(data);
       if (!item) toast(it.kind === 'event' ? 'Afspraak gepland' : 'Taak toegevoegd', it.kind === 'event' ? '📅' : '✅');
+    },
+  });
+}
+
+function seriesChoice(title, one, all, danger, cb) {
+  sheet({
+    title, left: 'Annuleer',
+    body: `<p class="muted center" style="margin:0 8px 18px;font-size:15px">Dit is een herhalend item.</p>
+      <button class="pill-btn full tinted" data-one style="margin-bottom:10px;${danger ? '--c:var(--red)' : ''}">${esc(one)}</button>
+      <button class="pill-btn full ${danger ? '' : 'blue'}" data-all style="${danger ? 'background:var(--red);color:#fff' : ''}">${esc(all)}</button>`,
+    onMount(el, close) {
+      $('[data-one]', el).onclick = () => { close(); cb(false); };
+      $('[data-all]', el).onclick = () => { close(); cb(true); };
     },
   });
 }

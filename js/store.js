@@ -77,7 +77,8 @@ const fresh = () => {
     v: 1,
     created: t,
     settings: { name: 'Sven', notifications: false, focusMinutes: 25 },
-    items: [],        // {id,title,kind:'task'|'event',date,time,end,area,done,doneAt,top,subjectId}
+    items: [],        // {id,title,kind:'task'|'event',date,time,end,area,done,doneAt,top,subjectId,seriesId}
+    series: [],       // herhalingen: {id, rule, start, end, upto, tpl}
     habits: [
       { id: uid(), title: 'Water drinken', emoji: '💧', days: [0, 1, 2, 3, 4, 5, 6] },
       { id: uid(), title: 'Stretchen', emoji: '🧘', days: [0, 1, 2, 3, 4, 5, 6] },
@@ -155,6 +156,56 @@ export function addItem(it) {
   state.items.push(item); save(); return item;
 }
 export function editItem(id, patch) { const it = state.items.find(i => i.id === id); if (it) Object.assign(it, patch); save(); }
+
+// ---------- herhalingen ----------
+// Een herhaling maakt echte losse items aan tot ~6 maanden vooruit; bij het openen van de app wordt dat aangevuld.
+export const REPEATS = { daily: 'Elke dag', weekdays: 'Elke werkdag', weekly: 'Elke week', biweekly: 'Om de week', monthly: 'Elke maand' };
+const HORIZON = 182;
+function matches(rule, start, d) {
+  const n = diffDays(start, d);
+  if (n < 0) return false;
+  if (rule === 'daily') return true;
+  if (rule === 'weekdays') return dow(d) < 5;
+  if (rule === 'weekly') return n % 7 === 0;
+  if (rule === 'biweekly') return n % 14 === 0;
+  if (rule === 'monthly') return parse(d).getDate() === parse(start).getDate();
+  return false;
+}
+function fillSeries(se) {
+  const horizon = addDays(today(), HORIZON);
+  let d = se.upto ? addDays(se.upto, 1) : se.start;
+  const last = se.end && se.end < horizon ? se.end : horizon;
+  for (; d <= last; d = addDays(d, 1)) {
+    if (matches(se.rule, se.start, d)) state.items.push({ id: uid(), ...se.tpl, date: d, done: false, doneAt: null, top: false, seriesId: se.id });
+  }
+  se.upto = last > (se.upto || '') ? last : se.upto;
+}
+export function addSeries(data, rule) {
+  const se = { id: uid(), rule, start: data.date, end: null, upto: null, tpl: { kind: data.kind, title: data.title, time: data.time, end: data.end, area: data.area, subjectId: data.subjectId } };
+  state.series.push(se); fillSeries(se); save(); return se;
+}
+export function topUpSeries() {
+  let n = state.items.length;
+  state.series.forEach(se => { if (!se.end || se.end > (se.upto || '')) fillSeries(se); });
+  if (state.items.length !== n) save();
+}
+export const seriesOf = it => it?.seriesId ? state.series.find(s => s.id === it.seriesId) : null;
+// wijzig deze en alle volgende
+export function editSeriesFrom(id, patch) {
+  const it = state.items.find(i => i.id === id); const se = seriesOf(it); if (!se) return editItem(id, patch);
+  const { date, ...rest } = patch;
+  state.items.forEach(i => { if (i.seriesId === se.id && i.date >= it.date) Object.assign(i, rest); });
+  Object.assign(se.tpl, rest);
+  save();
+}
+// verwijder deze en alle volgende
+export function endSeriesFrom(id) {
+  const it = state.items.find(i => i.id === id); const se = seriesOf(it); if (!se) return deleteItem(id);
+  state.items = state.items.filter(i => !(i.seriesId === se.id && i.date >= it.date && !i.done));
+  se.end = addDays(it.date, -1);
+  if (se.end < se.start) state.series = state.series.filter(x => x !== se);
+  save();
+}
 export function deleteItem(id) {
   const it = state.items.find(i => i.id === id);
   if (it && it.done) touch(AREA_BUILDING[it.area] || 'office', -xpFor(it));
@@ -172,7 +223,7 @@ export function toggleItem(id) {
 export const itemsOn = d => state.items.filter(i => i.date === d)
   .sort((a, b) => (a.kind === 'event' ? 0 : 1) - (b.kind === 'event' ? 0 : 1) || (a.time || '99').localeCompare(b.time || '99') || a.done - b.done);
 export const undated = () => state.items.filter(i => !i.date && !i.done);
-export const overdue = () => state.items.filter(i => i.kind === 'task' && !i.done && i.date && i.date < today());
+export const overdue = () => state.items.filter(i => i.kind === 'task' && !i.done && !i.seriesId && i.date && i.date < today());
 
 // ---------- check-in & voltooide dag ----------
 export function saveCheckin(d, { sleep, energy, top }) {

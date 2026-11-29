@@ -61,7 +61,7 @@ let lastOpen = Today.checkinOpen();
 setInterval(() => {
   reminderTick();
   if (Today.checkinOpen() !== lastOpen) { lastOpen = Today.checkinOpen(); if (current === 'today') go(current, true); }
-  if (S.today() !== lastDay) { lastDay = S.today(); S.applyDecay(); go(current, true); }
+  if (S.today() !== lastDay) { lastDay = S.today(); S.topUpSeries(); S.applyDecay(); go(current, true); }
 }, 30000);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
@@ -70,6 +70,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // start
+S.topUpSeries();
 S.applyDecay();
 checkFocusFinished();
 let start = 'today';

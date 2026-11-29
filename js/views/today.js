@@ -22,6 +22,7 @@ export function itemRow(it, opts = {}) {
     opts.showDate && it.date ? S.relDay(it.date) : '',
     isOver && !opts.showDate ? `Te laat · ${S.relDay(it.date)}` : '',
     subj ? subj.name : '',
+    it.seriesId ? '🔁' : '',
   ].filter(Boolean).join(' · ');
   if (it.kind === 'event') {
     return `<button class="row" data-edit="${it.id}" style="--inset:16px">
