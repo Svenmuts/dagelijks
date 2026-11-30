@@ -1,11 +1,24 @@
-// De 3D-stad: vaste template (eiland met kruising), drie gebouwen die groeien, een park met decoratie.
+// De 3D-stad in New York-stijl: een strak stratengrid, glazen torens die met elk level hoger worden, en een klein park.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 
 const C = {
-  grass: 0x9ADB76, grass2: 0x8ACF67, dirt: 0xD7A574, dirtDark: 0xB98557, road: 0xA6AEB8, line: 0xFFFFFF,
-  stone: 0xEDE7DA, water: 0xA6DDF7, white: 0xFFFFFF, trunk: 0x9C6B45, leaf: 0x6CC25A, leaf2: 0x4FAF5B,
+  grass: 0x8FCB72, grass2: 0x86C46A, base: 0x5E6670, road: 0x3B4049, line: 0xF2F2F2, yellow: 0xF5C542,
+  walk: 0xC9CED6, curb: 0xB4BAC3, water: 0x8DB6CF, white: 0xFFFFFF, trunk: 0x7A5A43, leaf: 0x5FAE58, leaf2: 0x4A9A56,
+  glass: 0x5F86A8, glass2: 0x86A9C6, steel: 0xE6EAEF, lime: 0xE3DACB, brick: 0xB8735A, dark: 0x2B3038, taxi: 0xF7C531,
 };
+// ramen: één gedeeld materiaal, dat 's avonds (donkere modus) gaat gloeien
+const winMat = new THREE.MeshLambertMaterial({ color: 0x9FC3E0, flatShading: true });
+const winWarm = new THREE.MeshLambertMaterial({ color: 0xBFD3E3, flatShading: true });
+let night = false;
+function setNight(on) {
+  night = on;
+  winMat.color.set(on ? 0xFFD98A : 0x9FC3E0); winMat.emissive = new THREE.Color(on ? 0xB98A2E : 0x000000);
+  winWarm.color.set(on ? 0xFFE6B0 : 0xBFD3E3); winWarm.emissive = new THREE.Color(on ? 0x8C6A2A : 0x000000);
+  if (hemi) { hemi.intensity = on ? 0.55 : 1.2; hemi.color.set(on ? 0x9DB0D8 : 0xFFFFFF); }
+  if (sunL) { sunL.intensity = on ? 0.55 : 1.8; sunL.color.set(on ? 0xA9B8E8 : 0xFFF3E0); }
+}
+let hemi = null, sunL = null;
 const PLOTS = { office: [-4.25, -4.25], school: [4.25, -4.25], gym: [-4.25, 4.25] };
 const PARK = [4.25, 4.25];
 // 16 decoratieplekken: 9 in het park, 7 langs de wegen
@@ -83,7 +96,7 @@ function resize() {
   const vf = THREE.MathUtils.degToRad(camera.fov) / 2;
   const hf = Math.atan(Math.tan(vf) * camera.aspect);
   const need = 10.9; // halve breedte van het eiland, diagonaal gezien
-  const dist = Math.max(need / Math.tan(hf), 13.5 / Math.tan(vf));
+  const dist = Math.max(need / Math.tan(hf), 15 / Math.tan(vf));
   const first = Math.abs(fitDist - dist) > 0.5;
   fitDist = dist;
   controls.minDistance = dist * 0.42; controls.maxDistance = dist * 1.25;
@@ -129,65 +142,75 @@ function start() {
 function stop() { cancelAnimationFrame(raf); raf = null; }
 
 function buildWorld() {
-  scene.add(new THREE.HemisphereLight(0xFFFFFF, 0xB7D3A8, 1.25));
-  const sun = new THREE.DirectionalLight(0xFFF3E0, 1.9);
-  sun.position.set(10, 18, 6);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 50 });
-  sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.02;
-  scene.add(sun);
+  hemi = new THREE.HemisphereLight(0xFFFFFF, 0x9AA6B5, 1.2);
+  scene.add(hemi);
+  sunL = new THREE.DirectionalLight(0xFFF3E0, 1.8);
+  sunL.position.set(10, 20, 6);
+  sunL.castShadow = true;
+  sunL.shadow.mapSize.set(2048, 2048);
+  Object.assign(sunL.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 60 });
+  sunL.shadow.bias = -0.0008; sunL.shadow.normalBias = 0.02;
+  scene.add(sunL);
 
-  // water
+  // rivier rondom
   const water = new THREE.Mesh(new THREE.CircleGeometry(80, 64), mat(C.water));
   water.rotation.x = -Math.PI / 2; water.position.y = -1.6; water.receiveShadow = true;
   scene.add(water);
-  // eiland: één strakke plaat, grasbovenkant en een effen zijkant
+  // eiland: strakke betonnen plaat met kademuur
   const S = 15.2, H = S / 2;
-  scene.add(box(S, 1.5, S, C.dirt, 0, -1.6, 0, { cast: false }));
-  scene.add(box(S, 0.1, S, C.grass, 0, -0.1, 0, { cast: false }));
-  // wegen (licht verzonken t.o.v. de kavels) met witte stippellijnen
-  scene.add(box(1.8, 0.04, S, C.road, 0, 0, 0, { cast: false }));
-  scene.add(box(S, 0.04, 1.8, C.road, 0, 0, 0, { cast: false }));
-  for (let i = 1.6; i < H - 0.3; i += 1.0) for (const sg of [-1, 1]) {
-    scene.add(box(0.07, 0.01, 0.45, C.line, 0, 0.04, sg * i, { cast: false }));
-    scene.add(box(0.45, 0.01, 0.07, C.line, sg * i, 0.04, 0, { cast: false }));
+  scene.add(box(S, 1.5, S, C.base, 0, -1.6, 0, { cast: false }));
+  scene.add(box(S + 0.12, 0.12, S + 0.12, 0x8A929C, 0, -0.2, 0, { cast: false }));
+  scene.add(box(S, 0.1, S, C.walk, 0, -0.1, 0, { cast: false }));
+  // asfalt met gele middenstreep en witte stippels
+  scene.add(box(1.9, 0.04, S, C.road, 0, 0, 0, { cast: false }));
+  scene.add(box(S, 0.04, 1.9, C.road, 0, 0, 0, { cast: false }));
+  for (const sg of [-1, 1]) {
+    scene.add(box(0.05, 0.01, H - 1.5, C.yellow, 0.045, 0.04, sg * (H / 2 + 0.75), { cast: false }));
+    scene.add(box(0.05, 0.01, H - 1.5, C.yellow, -0.045, 0.04, sg * (H / 2 + 0.75), { cast: false }));
+    scene.add(box(H - 1.5, 0.01, 0.05, C.yellow, sg * (H / 2 + 0.75), 0.04, 0.045, { cast: false }));
+    scene.add(box(H - 1.5, 0.01, 0.05, C.yellow, sg * (H / 2 + 0.75), 0.04, -0.045, { cast: false }));
   }
-  // zebrapaden aan alle vier kanten van de kruising
-  for (let k = -0.6; k <= 0.61; k += 0.3) {
-    scene.add(box(0.14, 0.01, 0.42, C.line, k, 0.04, 1.15, { cast: false }));
-    scene.add(box(0.14, 0.01, 0.42, C.line, k, 0.04, -1.15, { cast: false }));
-    scene.add(box(0.42, 0.01, 0.14, C.line, 1.15, 0.04, k, { cast: false }));
-    scene.add(box(0.42, 0.01, 0.14, C.line, -1.15, 0.04, k, { cast: false }));
+  // zebrapaden
+  for (let k = -0.7; k <= 0.71; k += 0.28) {
+    scene.add(box(0.13, 0.01, 0.42, C.line, k, 0.04, 1.2, { cast: false }));
+    scene.add(box(0.13, 0.01, 0.42, C.line, k, 0.04, -1.2, { cast: false }));
+    scene.add(box(0.42, 0.01, 0.13, C.line, 1.2, 0.04, k, { cast: false }));
+    scene.add(box(0.42, 0.01, 0.13, C.line, -1.2, 0.04, k, { cast: false }));
   }
-  // vier gelijke blokken: stoeprand + kavel (gebouwen) of gras (park)
-  const Q = (H - 0.9); // breedte van een blok
+  // vier blokken: stoep + kavel (gebouwen) of park
+  const Q = (H - 0.95);
   const centers = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
   centers.forEach(([sx, sz]) => {
-    const cx = sx * (0.9 + Q / 2), cz = sz * (0.9 + Q / 2);
+    const cx = sx * (0.95 + Q / 2), cz = sz * (0.95 + Q / 2);
     const isPark = sx === 1 && sz === 1;
-    scene.add(box(Q, 0.12, Q, 0xD9D6CF, cx, 0, cz, { cast: false }));               // stoeprand
-    scene.add(box(Q - 0.3, 0.13, Q - 0.3, isPark ? C.grass2 : C.stone, cx, 0, cz, { cast: false }));
+    scene.add(box(Q, 0.12, Q, C.curb, cx, 0, cz, { cast: false }));
+    scene.add(box(Q - 0.25, 0.13, Q - 0.25, isPark ? C.grass2 : 0xD5D9DF, cx, 0, cz, { cast: false }));
     if (isPark) {
-      scene.add(box(0.45, 0.005, Q - 0.3, 0xE8DCC2, cx, 0.13, cz, { cast: false }));
-      scene.add(box(Q - 0.3, 0.005, 0.45, 0xE8DCC2, cx, 0.13, cz, { cast: false }));
+      scene.add(box(0.4, 0.005, Q - 0.25, 0xE3DCCB, cx, 0.13, cz, { cast: false }));
+      scene.add(box(Q - 0.25, 0.005, 0.4, 0xE3DCCB, cx, 0.13, cz, { cast: false }));
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => scene.add(tree(cx + a * 2.75, cz + b * 2.75, 'tree', 0.65)));
+    } else {
+      // achtergrond-skyline: twee slanke torens op de buitenhoek van elk blok
+      skyline(cx + sx * 2.45, cz + sz * 2.45, 2.2 + ((sx + 2) * (sz + 3)) % 3 * 0.7, (sx + sz) & 1);
+      skyline(cx + sx * 2.5, cz - sz * 2.5, 1.3 + ((sx * 3 + sz) & 3) * 0.3, 2, 0.75);
     }
   });
-  // boompjes in nette rijen langs de buitenrand
-  [-6.75, 6.75].forEach(x => [-6.75, 6.75].forEach(z => scene.add(tree(x, z, 'tree', 0.7))));
+  // lantaarnpalen langs de wegen
+  for (const v of [-5.6, -3, 3, 5.6]) { scene.add(streetLamp(1.15, v)); scene.add(streetLamp(v, -1.15)); }
 
-  // auto's
-  [[0xFF6B6B, 'x', 0.45, 2.2], [0x4D96FF, 'z', -0.45, 1.7], [0xFFD93D, 'x', -0.45, 1.4]].forEach(([col, axis, lane, speed], i) => {
+  // gele taxi's en een zwarte auto
+  [[C.taxi, 'x', 0.45, 2.2, true], [C.taxi, 'z', -0.45, 1.7, true], [0x24272D, 'x', -0.45, 1.4, false], [C.taxi, 'z', 0.45, 1.9, true]].forEach(([col, axis, lane, speed, taxi], i) => {
     const g = new THREE.Group();
-    g.add(box(0.7, 0.22, 0.38, col, 0, 0, 0));
-    g.add(box(0.38, 0.18, 0.32, C.white, -0.05, 0.22, 0));
-    [[-0.22, 0.18], [0.22, 0.18], [-0.22, -0.18], [0.22, -0.18]].forEach(([wx, wz]) => {
-      const w = cyl(0.08, 0.08, 0.06, 0x333333, wx, -0.02, wz, 8); w.rotation.x = Math.PI / 2; g.add(w);
+    g.add(box(0.72, 0.2, 0.36, col, 0, 0.02, 0));
+    g.add(box(0.4, 0.16, 0.32, col, -0.04, 0.22, 0));
+    g.add(box(0.42, 0.1, 0.33, 0x2E3B4A, -0.04, 0.24, 0, { cast: false }));
+    if (taxi) g.add(box(0.16, 0.06, 0.1, 0xFFFFFF, -0.04, 0.38, 0, { cast: false }));
+    [[-0.22, 0.17], [0.22, 0.17], [-0.22, -0.17], [0.22, -0.17]].forEach(([wx, wz]) => {
+      const w = cyl(0.08, 0.08, 0.06, 0x1C1C1E, wx, -0.02, wz, 8); w.rotation.x = Math.PI / 2; g.add(w);
     });
     if (axis === 'z') g.rotation.y = Math.PI / 2;
-    if (axis === 'x' && lane < 0) g.rotation.y = 0;
     scene.add(g);
-    cars.push({ mesh: g, axis, lane, speed: speed * (lane < 0 ? 1 : 1), p: -7 + i * 5 });
+    cars.push({ mesh: g, axis, lane, speed, p: -7 + i * 3.7 });
   });
 
   // selectiering
@@ -197,6 +220,33 @@ function buildWorld() {
 
   decorGroup = new THREE.Group(); scene.add(decorGroup);
   Object.keys(PLOTS).forEach(k => { groups[k] = new THREE.Group(); groups[k].position.set(PLOTS[k][0], 0.13, PLOTS[k][1]); groups[k].userData.key = k; scene.add(groups[k]); });
+}
+
+// vaste achtergrondtoren (geen gebouw van jou, alleen sfeer)
+function skyline(x, z, h, kind, w = 1.0) {
+  const g = new THREE.Group(); g.position.set(x, 0.13, z);
+  const col = [0x9AA3AE, 0xCFC6B6, 0x7E8996][kind % 3];
+  g.add(box(w, h, w, col, 0, 0, 0));
+  const fl = Math.floor(h / 0.32);
+  for (let i = 0; i < fl; i++) {
+    const y = 0.14 + i * 0.32;
+    g.add(box(w + 0.02, 0.1, w * 0.86, 0, 0, y, 0, { cast: false, mat: kind === 1 ? winWarm : winMat }));
+    g.add(box(w * 0.86, 0.1, w + 0.02, 0, 0, y, 0, { cast: false, mat: kind === 1 ? winWarm : winMat }));
+  }
+  g.add(box(w + 0.06, 0.06, w + 0.06, 0xE9ECF0, 0, h, 0, { cast: false }));
+  if (kind === 1) watertower(g, 0.15, h + 0.06, -0.1, 0.7);
+  scene.add(g);
+}
+function watertower(g, x, y, z, s = 1) {
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => g.add(box(0.03 * s, 0.25 * s, 0.03 * s, 0x4A3F36, x + a * 0.13 * s, y, z + b * 0.13 * s, { cast: false })));
+  g.add(cyl(0.2 * s, 0.2 * s, 0.32 * s, 0x8A6A4F, x, y + 0.25 * s, z, 10));
+  g.add(cyl(0, 0.22 * s, 0.14 * s, 0x5B4636, x, y + 0.57 * s, z, 10));
+}
+function streetLamp(x, z) {
+  const g = new THREE.Group(); g.position.set(x, 0.13, z);
+  g.add(cyl(0.025, 0.035, 0.85, 0x2B3038, 0, 0, 0, 6, { cast: false }));
+  const b = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, 0.1), winWarm); b.position.y = 0.88; g.add(b);
+  return g;
 }
 
 // ---------- decoratie ----------
@@ -259,131 +309,110 @@ function construction(g) {
   g.add(box(1, 0.3, 0.8, 0xB9B3A6, 0.6, 0.12, -0.4));
 }
 
-function windowsRow(g, w, d, y, color, every = 0.5, h = 0.32) {
-  const nx = Math.max(1, Math.floor(w / every)), nz = Math.max(1, Math.floor(d / every));
-  for (let i = 0; i < nx; i++) {
-    const x = -w / 2 + (i + 0.5) * (w / nx);
-    g.add(box(w / nx * 0.55, h, 0.04, color, x, y, d / 2 + 0.01, { cast: false }));
-    g.add(box(w / nx * 0.55, h, 0.04, color, x, y, -d / 2 - 0.01, { cast: false }));
+// glazen gevel: ramenbanden per verdieping met stalen lijsten
+function facade(g, w, d, y0, floors, fh, opts = {}) {
+  const wm = opts.warm ? winWarm : winMat;
+  for (let i = 0; i < floors; i++) {
+    const y = y0 + i * fh + fh * 0.18;
+    g.add(box(w + 0.02, fh * 0.6, d * 0.9, 0, 0, y, 0, { cast: false, mat: wm }));
+    g.add(box(w * 0.9, fh * 0.6, d + 0.02, 0, 0, y, 0, { cast: false, mat: wm }));
   }
-  for (let i = 0; i < nz; i++) {
-    const z = -d / 2 + (i + 0.5) * (d / nz);
-    g.add(box(0.04, h, d / nz * 0.55, color, w / 2 + 0.01, y, z, { cast: false }));
-    g.add(box(0.04, h, d / nz * 0.55, color, -w / 2 - 0.01, y, z, { cast: false }));
+  // verticale stijlen
+  const n = opts.cols || Math.max(2, Math.round(w / 0.45));
+  for (let i = 1; i < n; i++) {
+    const x = -w / 2 + i * w / n, z = -d / 2 + i * d / n, h = floors * fh;
+    g.add(box(0.04, h, 0.04, opts.mull || C.steel, x, y0, d / 2 + 0.02, { cast: false }));
+    g.add(box(0.04, h, 0.04, opts.mull || C.steel, x, y0, -d / 2 - 0.02, { cast: false }));
+    g.add(box(0.04, h, 0.04, opts.mull || C.steel, w / 2 + 0.02, y0, z, { cast: false }));
+    g.add(box(0.04, h, 0.04, opts.mull || C.steel, -w / 2 - 0.02, y0, z, { cast: false }));
   }
 }
+function tower(body, w, d, y, floors, fh, col, opts = {}) {
+  body.add(box(w, floors * fh, d, col, 0, y, 0));
+  facade(body, w, d, y, floors, fh, opts);
+  body.add(box(w + 0.08, 0.07, d + 0.08, opts.cap || C.steel, 0, y + floors * fh, 0));
+  return y + floors * fh + 0.07;
+}
 
+// Kantoor: glazen wolkenkrabber die met elk level hoger wordt, met terrassen en een spits.
 function office(g, lv) {
-  const floors = lv + 1, fh = 0.62, w = 2.3;
   const body = new THREE.Group(); g.add(body);
-  body.add(box(w + 0.3, 0.15, w + 0.3, 0xDDE3EA, 0, 0, 0));
-  for (let i = 0; i < floors; i++) {
-    const y = 0.15 + i * fh;
-    body.add(box(w, fh - 0.06, w, 0x7FB8F5, 0, y, 0));
-    body.add(box(w + 0.08, 0.06, w + 0.08, 0xF4F7FA, 0, y + fh - 0.06, 0));
-    windowsRow(body, w, w, y + 0.12, 0xCFE8FF, 0.45, 0.3);
-  }
-  const top = 0.15 + floors * fh;
-  body.add(box(0.5, 0.5, 0.5, 0xF4F7FA, 0, 0.15, w / 2 + 0.15)); // entree
-  if (lv >= 3) { body.add(box(0.5, 0.3, 0.4, 0xC4CCD6, -0.5, top, -0.4)); body.add(box(0.35, 0.25, 0.35, 0xC4CCD6, 0.55, top, -0.5)); }
-  if (lv >= 4) { // bijgebouw
-    const a = new THREE.Group(); a.position.set(1.65, 0, 1.2); body.add(a);
-    a.add(box(1.0, 1.0, 1.2, 0x9CC9F7, 0, 0.15, 0)); a.add(box(1.08, 0.06, 1.28, 0xF4F7FA, 0, 1.15, 0));
-    windowsRow(a, 1.0, 1.2, 0.5, 0xCFE8FF, 0.4, 0.3);
-  }
-  if (lv >= 5) { const h = cyl(0.5, 0.5, 0.04, 0x5B6573, 0.3, top, 0.4, 16, { cast: false }); body.add(h); body.add(box(0.5, 0.02, 0.08, 0xFFFFFF, 0.3, top + 0.04, 0.4, { cast: false })); }
+  const fh = 0.36;
+  body.add(box(2.9, 0.12, 2.9, 0xBFC5CD, 0, 0, 0));
+  body.add(box(2.5, 0.5, 2.5, C.dark, 0, 0.12, 0));                 // lobby
+  body.add(box(0.9, 0.36, 0.06, 0xFFD27A, 0, 0.14, 1.27, { cast: false }));
+  let y = tower(body, 2.3, 2.3, 0.62, 2 + lv * 2, fh, C.glass);
+  if (lv >= 3) y = tower(body, 1.7, 1.7, y, 2 + lv, fh, C.glass);
+  if (lv >= 5) y = tower(body, 1.1, 1.1, y, 3 + lv, fh, C.glass2);
+  if (lv >= 2) { body.add(box(0.5, 0.25, 0.5, 0xA9B2BD, -0.3, y, 0.2)); body.add(box(0.3, 0.18, 0.4, 0xA9B2BD, 0.35, y, -0.25)); }
   if (lv >= 6) {
-    body.add(cyl(0.03, 0.05, 1.4, 0xDDDDDD, -0.5, top + 0.3, 0.5, 6));
-    const tip = new THREE.Mesh(new THREE.IcosahedronGeometry(0.08, 0), new THREE.MeshBasicMaterial({ color: 0xFF3B30 }));
-    tip.position.set(-0.5, top + 1.75, 0.5); body.add(tip);
+    body.add(cyl(0.05, 0.22, 0.6, C.steel, 0, y, 0, 8));
+    body.add(cyl(0.015, 0.05, 1.3, 0xDDE2E8, 0, y + 0.6, 0, 6));
+    const tip = new THREE.Mesh(new THREE.IcosahedronGeometry(0.06, 0), new THREE.MeshBasicMaterial({ color: 0xFF3B30 }));
+    tip.position.set(0, y + 1.95, 0); body.add(tip);
     animated.push(t => tip.visible = Math.sin(t * 4) > -0.2);
   }
   return body;
 }
 
+// School: art-deco universiteitsgebouw van natuursteen met een watertoren op het dak.
 function school(g, lv) {
   const body = new THREE.Group(); g.add(body);
-  const floors = 1 + Math.floor(lv / 2), fh = 0.85, w = 3.2, d = 1.8;
-  body.add(box(w + 0.3, 0.12, d + 0.3, 0xE7DFD2, 0, 0, 0));
-  for (let i = 0; i < floors; i++) {
-    const y = 0.12 + i * fh;
-    body.add(box(w, fh, d, 0xF0A28A, 0, y, 0));
-    windowsRow(body, w, d, y + 0.3, 0xFFFFFF, 0.55, 0.36);
-    windowsRow(body, w - 0.02, d - 0.02, y + 0.33, 0x8EC5E8, 0.55, 0.26);
-  }
-  const top = 0.12 + floors * fh;
-  // puntdak
-  const roof = new THREE.Mesh(new THREE.CylinderGeometry(d / 2 + 0.2, d / 2 + 0.2, w + 0.3, 3), mat(0xC0504D));
-  roof.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
-  roof.scale.set(1, 1, 0.6);
-  roof.position.set(0, top + (d / 2 + 0.2) / 2 * 0.6, 0);
-  roof.castShadow = true; body.add(roof);
-  // deur
-  body.add(box(0.5, 0.6, 0.06, 0x7A4B33, 0, 0.12, d / 2 + 0.02));
-  if (lv >= 2) { // portiek met zuiltjes
-    body.add(box(1.3, 0.08, 0.6, 0xFFFFFF, 0, 0.86, d / 2 + 0.3));
-    [-0.55, 0.55].forEach(x => body.add(cyl(0.06, 0.06, 0.74, 0xFFFFFF, x, 0.12, d / 2 + 0.52, 8)));
-  }
-  if (lv >= 3) { // klokkentoren
-    body.add(box(0.7, 0.8, 0.7, 0xF5B7A1, 0, top + 0.3, 0));
-    const clock = cyl(0.22, 0.22, 0.04, 0xFFFFFF, 0, 0, 0, 16, { cast: false });
-    clock.rotation.x = Math.PI / 2; clock.position.set(0, top + 0.72, 0.37); body.add(clock);
-    body.add(box(0.02, 0.15, 0.02, 0x333333, 0, top + 0.68, 0.4, { cast: false }));
-    body.add(cyl(0, 0.55, 0.6, 0xC0504D, 0, top + 1.1, 0, 4));
-  }
+  const fh = 0.42, floors = 2 + lv;
+  const w = 3.2, d = 2.0;
+  body.add(box(w + 0.3, 0.12, d + 0.3, 0xCFC8BC, 0, 0, 0));
+  // brede trap + entree met zuilen
+  body.add(box(1.6, 0.1, 0.5, 0xE9E3D8, 0, 0.12, d / 2 + 0.2));
+  [-0.6, -0.2, 0.2, 0.6].forEach(x => body.add(box(0.1, 0.7, 0.1, 0xF3EEE5, x, 0.22, d / 2 + 0.12)));
+  body.add(box(1.5, 0.12, 0.34, 0xF3EEE5, 0, 0.92, d / 2 + 0.1));
+  let y = tower(body, w, d, 0.12, Math.min(floors, 4), fh, C.lime, { warm: true, mull: 0xCDBFA8, cap: 0xCDBFA8, cols: 7 });
+  if (floors > 4) y = tower(body, w - 0.8, d - 0.5, y, floors - 4, fh, C.lime, { warm: true, mull: 0xCDBFA8, cap: 0xCDBFA8, cols: 5 });
+  if (lv >= 3) watertower(body, -0.8, y, -0.3, 1.4);
   if (lv >= 4) { // vleugels
     [-1, 1].forEach(s => {
-      const wgr = new THREE.Group(); wgr.position.set(s * 2.05, 0, 0.6); body.add(wgr);
-      wgr.add(box(0.9, 0.85, 1.4, 0xF0A28A, 0, 0.12, 0)); wgr.add(box(1.0, 0.08, 1.5, 0xC0504D, 0, 0.97, 0));
-      windowsRow(wgr, 0.9, 1.4, 0.42, 0x8EC5E8, 0.5, 0.26);
+      const wg = new THREE.Group(); wg.position.set(s * 2.1, 0, 0.5); body.add(wg);
+      tower(wg, 1.0, 1.3, 0.12, 2, fh, C.lime, { warm: true, mull: 0xCDBFA8, cap: 0xCDBFA8, cols: 2 });
     });
   }
   if (lv >= 5) { // vlag
-    body.add(cyl(0.025, 0.025, 2.2, 0xDDDDDD, 1.9, 0.12, -1.6, 6));
-    const flag = box(0.55, 0.32, 0.02, 0x5856D6, 2.18, 1.95, -1.6);
+    body.add(cyl(0.02, 0.02, 1.2, 0xDDDDDD, 0.9, y, 0.2, 6));
+    const flag = box(0.45, 0.26, 0.02, 0x5856D6, 1.13, y + 0.88, 0.2);
     body.add(flag);
     animated.push(t => { flag.rotation.y = Math.sin(t * 2.5) * 0.25; });
   }
-  if (lv >= 6) { // schoolplein met boom
-    body.add(tree(-1.8, -1.7, 'tree', 0.8));
-    body.add(box(1.0, 0.02, 0.7, 0xE07A5F, -0.6, 0.05, -1.75, { cast: false }));
+  if (lv >= 6) { // verlichte klok op de gevel
+    const clockFace = cyl(0.24, 0.24, 0.04, 0xFFFFFF, 0, 0, 0, 20, { cast: false });
+    clockFace.material = winWarm;
+    clockFace.rotation.x = Math.PI / 2; clockFace.position.set(0, 0.12 + 3.4 * fh, d / 2 + 0.03); body.add(clockFace);
   }
   return body;
 }
 
+// Sportschool: donker modern gebouw met oranje accent, dakbaan en glazen box.
 function gym(g, lv) {
   const body = new THREE.Group(); g.add(body);
-  const floors = lv <= 2 ? 1 : lv <= 4 ? 2 : 3, fh = 0.8, w = lv >= 2 ? 2.8 : 2.2, d = 1.9;
-  body.add(box(w + 0.3, 0.12, d + 0.3, 0xE5E5EA, 0, 0, 0));
-  for (let i = 0; i < floors; i++) {
-    const y = 0.12 + i * fh;
-    body.add(box(w, fh, d, 0xFFFFFF, 0, y, 0));
-    body.add(box(w + 0.04, 0.14, d + 0.04, 0xFF9500, 0, y + fh - 0.2, 0));
-    windowsRow(body, w, d, y + 0.18, 0x5A6B80, 0.6, 0.34);
-  }
-  const top = 0.12 + floors * fh;
-  body.add(box(w + 0.1, 0.08, d + 0.1, 0x3A3A3C, 0, top, 0));
-  body.add(box(0.7, 0.55, 0.06, 0x2C2C2E, 0, 0.12, d / 2 + 0.02));
+  const floors = 1 + Math.ceil(lv / 1.5), fh = 0.5, w = lv >= 2 ? 2.8 : 2.3, d = 2.0;
+  body.add(box(w + 0.3, 0.12, d + 0.3, 0xC6CBD2, 0, 0, 0));
+  const y = tower(body, w, d, 0.12, floors, fh, 0x3A3F47, { mull: 0x23272D, cap: 0xFF9500, cols: 5 });
+  body.add(box(w + 0.04, 0.1, d + 0.04, 0xFF9500, 0, 0.12 + fh - 0.05, 0, { cast: false }));
+  body.add(box(0.8, 0.45, 0.06, 0x1C1C1E, 0, 0.12, d / 2 + 0.03));
   if (lv >= 2) { // halter op het dak
-    const dg = new THREE.Group(); dg.position.set(0, top + 0.45, 0); body.add(dg);
-    const bar = cyl(0.05, 0.05, 1.6, 0x8E8E93, 0, -0.8, 0, 8); bar.rotation.z = Math.PI / 2; bar.position.set(0, 0, 0); dg.add(bar);
-    [-0.7, 0.7].forEach(x => { const p = cyl(0.3, 0.3, 0.18, 0x1C1C1E, 0, -0.09, 0, 12); p.rotation.z = Math.PI / 2; p.position.set(x, 0, 0); dg.add(p); });
-    animated.push(t => { dg.rotation.y = t * 0.6; dg.position.y = top + 0.45 + Math.sin(t * 2) * 0.05; });
+    const dg = new THREE.Group(); dg.position.set(0, y + 0.4, 0); body.add(dg);
+    const bar = cyl(0.04, 0.04, 1.4, 0x8E8E93, 0, -0.7, 0, 8); bar.rotation.z = Math.PI / 2; bar.position.set(0, 0, 0); dg.add(bar);
+    [-0.6, 0.6].forEach(x => { const p = cyl(0.26, 0.26, 0.16, 0xFF9500, 0, -0.08, 0, 14); p.rotation.z = Math.PI / 2; p.position.set(x, 0, 0); dg.add(p); });
+    animated.push(t => { dg.rotation.y = t * 0.6; dg.position.y = y + 0.4 + Math.sin(t * 2) * 0.05; });
   }
-  if (lv >= 4) { // atletiekbaan
-    const track = new THREE.Mesh(new THREE.RingGeometry(1.85, 2.3, 40), mat(0xE0735A));
-    track.rotation.x = -Math.PI / 2; track.position.y = 0.02; track.scale.set(1, 1.05, 1); track.receiveShadow = true;
+  if (lv >= 4) { // hardloopbaan om het gebouw
+    const track = new THREE.Mesh(new THREE.RingGeometry(1.9, 2.3, 40), mat(0xD9654B));
+    track.rotation.x = -Math.PI / 2; track.position.y = 0.02; track.scale.set(1.05, 1, 1); track.receiveShadow = true;
     body.add(track);
-    const lane = new THREE.Mesh(new THREE.RingGeometry(2.06, 2.09, 40), new THREE.MeshBasicMaterial({ color: 0xFFFFFF }));
-    lane.rotation.x = -Math.PI / 2; lane.position.y = 0.03; lane.scale.set(1, 1.05, 1); body.add(lane);
-    // loper
-    const r = new THREE.Group(); r.add(box(0.12, 0.28, 0.12, 0x5856D6, 0, 0, 0)); const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.08, 0), mat(0xF5C9A8)); head.position.y = 0.36; r.add(head);
+    const r = new THREE.Group(); r.add(box(0.1, 0.26, 0.1, 0xFF9500, 0, 0, 0)); const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.07, 0), mat(0xF5C9A8)); head.position.y = 0.33; r.add(head);
     body.add(r);
-    animated.push(t => { const a = t * 0.9; r.position.set(Math.cos(a) * 2.07, 0.03, Math.sin(a) * 2.07 * 1.05); r.rotation.y = -a; });
+    animated.push(t => { const a = t * 0.9; r.position.set(Math.cos(a) * 2.1 * 1.05, 0.03, Math.sin(a) * 2.1); r.rotation.y = -a; });
   }
-  if (lv >= 6) { // glazen koepel
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xBFE6FF, { p: { transparent: true, opacity: 0.8 } }));
-    dome.position.set(-0.8, top + 0.08, -0.3); body.add(dome);
+  if (lv >= 6) { // glazen box op het dak
+    const gb = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.5, 0.9), mat(0xBFE6FF, { p: { transparent: true, opacity: 0.75 } }));
+    gb.position.set(-0.7, y + 0.25, -0.3); body.add(gb);
   }
   return body;
 }
@@ -394,6 +423,7 @@ function neglect(group) {
     if (o.isMesh && o.material && o.material.color) {
       o.material = o.material.clone();
       o.material.color.lerp(grey, 0.55);
+      if (o.material.emissive) o.material.emissive.setRGB(0, 0, 0);
     }
   });
   // onkruid
@@ -411,6 +441,7 @@ export function update(buildings, decor) {
   if (!scene) return;
   // dynamische animaties opnieuw opbouwen (alleen die van gebouwen/decor)
   animated.length = 0;
+  setNight(document.documentElement.classList.contains('dark'));
   for (const [k, b] of Object.entries(buildings)) {
     const g = groups[k];
     while (g.children.length) g.remove(g.children[0]);
