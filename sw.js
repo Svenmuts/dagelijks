@@ -1,8 +1,8 @@
 // Service worker: maakt de app offline bruikbaar. Verhoog VERSION bij elke update.
-const VERSION = 'dagelijks-v12';
+const VERSION = 'dagelijks-v13';
 const FILES = [
-  './', 'index.html', 'manifest.webmanifest', 'css/app.css', 'css/glass.css',
-  'js/app.js', 'js/store.js', 'js/ui.js', 'js/sheets.js', 'js/focus.js', 'js/notify.js', 'js/city3d.js',
+  './', 'index.html', 'manifest.webmanifest', 'css/app.css', 'css/glass.css', 'css/ux.css', 'css/dark.css',
+  'js/app.js', 'js/store.js', 'js/ui.js', 'js/sheets.js', 'js/focus.js', 'js/notify.js', 'js/ux.js', 'js/city3d.js',
   'js/views/today.js', 'js/views/agenda.js', 'js/views/goals.js', 'js/views/city.js', 'js/views/profile.js',
   'vendor/three.module.js', 'vendor/OrbitControls.js',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',

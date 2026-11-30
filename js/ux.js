@@ -1,0 +1,235 @@
+// UX-hulpjes: thema, ongedaan maken, vegen op rijen, snel toevoegen, beloning laten vliegen.
+import * as S from './store.js';
+import { esc, icon, toast } from './ui.js';
+
+// ---------- thema (licht / donker / automatisch) ----------
+const mq = matchMedia('(prefers-color-scheme: dark)');
+export function applyTheme() {
+  const t = S.get().settings.theme || 'auto';
+  const dark = t === 'dark' || (t === 'auto' && mq.matches);
+  document.documentElement.classList.toggle('dark', dark);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#000000' : '#EEF0F7');
+}
+mq.addEventListener?.('change', applyTheme);
+
+// ---------- ongedaan maken ----------
+// Maakt een momentopname, voert de actie uit en toont een toast met "Ongedaan maken".
+export function withUndo(text, emoji, fn) {
+  const snap = JSON.stringify(S.get());
+  fn();
+  toast(text, emoji, { label: 'Ongedaan maken', run: () => { S.replaceAll(JSON.parse(snap)); toast('Teruggezet', '↩️'); } });
+}
+
+export const toggleWithUndo = id => {
+  const it = S.get().items.find(i => i.id === id); if (!it) return;
+  if (it.done) return S.toggleItem(id); // terugzetten heeft geen undo nodig
+  withUndo('Afgevinkt', '✅', () => S.toggleItem(id));
+};
+export const moveTomorrow = id => {
+  const it = S.get().items.find(i => i.id === id); if (!it) return;
+  const base = it.date && it.date > S.today() ? it.date : S.today();
+  const d = S.addDays(base, 1);
+  withUndo(`Naar ${S.relDay(d).toLowerCase()}`, '➡️', () => S.editItem(id, { date: d, top: false }));
+};
+export const deleteWithUndo = id => {
+  const it = S.get().items.find(i => i.id === id); if (!it) return;
+  withUndo('Verwijderd', '🗑️', () => S.deleteItem(id));
+};
+
+// ---------- vegen op rijen ----------
+// Een rij zit in <div class="sw">: naar rechts = afvinken, naar links = knoppen Morgen / Verwijder.
+const ACT = 156;
+export function swipeWrap(it, rowHtml) {
+  const task = it.kind === 'task';
+  return `<div class="sw" data-sw="${it.id}" data-task="${task ? 1 : 0}">
+    <div class="sw-bg">
+      <span class="sw-done">${icon.check}<b>${it.done ? 'Open' : 'Klaar'}</b></span>
+      <span class="sw-acts">
+        <button data-swact="tomorrow" style="--c:var(--indigo)">${icon.right}<b>Morgen</b></button>
+        <button data-swact="del" style="--c:var(--red)">${icon.trash}<b>Verwijder</b></button>
+      </span>
+    </div>${rowHtml}</div>`;
+}
+let openRow = null;
+const closeRow = w => { if (!w) return; w.classList.remove('open'); const r = w.querySelector(':scope > .row'); if (r) r.style.transform = ''; setTimeout(() => !w.classList.contains('open') && w.classList.remove('swiping'), 300); if (openRow === w) openRow = null; };
+export function bindSwipe(root) {
+  root.querySelectorAll('.sw').forEach(w => {
+    const row = w.querySelector(':scope > .row');
+    const id = w.dataset.sw, canRight = w.dataset.task === '1';
+    let x0 = 0, y0 = 0, base = 0, v = 0, mode = null, last = 0;
+    w.addEventListener('touchstart', e => {
+      if (openRow && openRow !== w) closeRow(openRow);
+      const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; mode = null; v = 0;
+      base = w.classList.contains('open') ? -ACT : 0;
+    }, { passive: true });
+    w.addEventListener('touchmove', e => {
+      const t = e.touches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+      if (!mode) {
+        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) { mode = 'x'; w.classList.add('swiping'); row.style.transition = 'none'; }
+        else if (Math.abs(dy) > 10) mode = 'y';
+      }
+      if (mode !== 'x') return;
+      e.preventDefault();
+      v = base + dx;
+      if (!canRight) v = Math.min(0, v);
+      if (v < -ACT) v = -ACT + (v + ACT) * .35;
+      row.style.transform = `translateX(${v}px)`;
+      const armed = canRight && v > 90;
+      if (armed !== w.classList.contains('arm')) { w.classList.toggle('arm', armed); navigator.vibrate?.(8); }
+    }, { passive: false });
+    w.addEventListener('touchend', () => {
+      if (mode !== 'x') return;
+      last = Date.now();
+      row.style.transition = '';
+      if (canRight && v > 90) {
+        row.style.transform = 'translateX(110%)';
+        setTimeout(() => { w.classList.remove('arm'); toggleWithUndo(id); }, 220);
+        return;
+      }
+      w.classList.remove('arm');
+      if (v < -ACT / 2) { w.classList.add('open'); row.style.transform = `translateX(${-ACT}px)`; openRow = w; }
+      else closeRow(w);
+    });
+    // na een veeg geen klik doorlaten; knoppen in de achtergrond afhandelen
+    w.addEventListener('click', e => {
+      const act = e.target.closest('[data-swact]');
+      if (act) { e.stopPropagation(); closeRow(w); return act.dataset.swact === 'del' ? deleteWithUndo(id) : moveTomorrow(id); }
+      if (Date.now() - last < 350 || w.classList.contains('open')) { e.stopPropagation(); e.preventDefault(); closeRow(w); }
+    }, true);
+  });
+}
+document.addEventListener('touchstart', e => { if (openRow && !openRow.contains(e.target)) closeRow(openRow); }, { passive: true });
+
+// ---------- snel toevoegen in één regel ----------
+const DAGEN = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
+const MND = ['jan', 'feb', 'mrt|maa', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+const SPORT = /\b(gym|sportschool|fitness|hardlopen|rennen|training|trainen|sporten|workout)\b/i;
+const EVENTW = /\b(les|college|afspraak|meeting|werkcollege|tentamen|toets|repetitie|voorstelling|show|dienst)\b/i;
+const pad = n => String(n).padStart(2, '0');
+
+export function parseQuick(text) {
+  let s = ' ' + text.trim() + ' ';
+  const t = S.today();
+  let date = t, time = null, end = null, area = 'plan', subjectId = null, kind = 'task', later = false;
+  const cut = re => { const m = s.match(re); if (m) s = s.replace(m[0], ' '); return m; };
+
+  // datum
+  let m;
+  if (cut(/\s(ooit|later)\s/i)) { date = null; later = true; }
+  else if (cut(/\sovermorgen\s/i)) date = S.addDays(t, 2);
+  else if (cut(/\smorgen\s/i)) date = S.addDays(t, 1);
+  else if (cut(/\svandaag\s/i)) date = t;
+  else if ((m = cut(/\sover\s(\d{1,2})\s(dag|dagen|week|weken)\s/i))) date = S.addDays(t, +m[1] * (/week/i.test(m[2]) ? 7 : 1));
+  else if (cut(/\svolgende\sweek\s/i)) date = S.addDays(S.weekStart(t), 7);
+  else if ((m = cut(new RegExp(`\\s(?:(?:op|a\\.?s\\.?|volgende)\\s)?(${DAGEN.join('|')})\\s`, 'i')))) {
+    const want = DAGEN.indexOf(m[1].toLowerCase());
+    let n = (want - S.dow(t) + 7) % 7; if (n === 0 || /volgende/i.test(m[0])) n = n || 7;
+    date = S.addDays(t, n);
+  } else if ((m = cut(new RegExp(`\\s(?:op\\s)?(\\d{1,2})\\s(${MND.join('|')})[a-z]*\\.?\\s`, 'i')))) {
+    const mi = MND.findIndex(x => new RegExp(`^(${x})`, 'i').test(m[2]));
+    const y = new Date().getFullYear();
+    let d = S.iso(new Date(y, mi, +m[1])); if (d < t) d = S.iso(new Date(y + 1, mi, +m[1]));
+    date = d;
+  } else if ((m = cut(/\s(?:op\s)?(\d{1,2})[/-](\d{1,2})\s/))) {
+    const y = new Date().getFullYear();
+    let d = S.iso(new Date(y, +m[2] - 1, +m[1])); if (d < t) d = S.iso(new Date(y + 1, +m[2] - 1, +m[1]));
+    date = d;
+  }
+  // tijd: 14:00, 14.30, 9u, 9u30, om 14, 14-16 / 14:00-15:30
+  const T = '(\\d{1,2})(?:[:.](\\d{2})|u(\\d{2})?)?';
+  if ((m = cut(new RegExp(`\\s(?:van\\s|om\\s)?${T}\\s?(?:-|–|tot)\\s?${T}\\s`, 'i')))) {
+    const h1 = +m[1], m1 = +(m[2] || m[3] || 0), h2 = +m[4], m2 = +(m[5] || m[6] || 0);
+    if (h1 < 24 && h2 < 24 && m1 < 60 && m2 < 60) { time = `${pad(h1)}:${pad(m1)}`; end = `${pad(h2)}:${pad(m2)}`; }
+  } else if ((m = cut(/\s(?:om\s)?(\d{1,2})(?:[:.](\d{2})|u(\d{2})?)\s/i)) || (m = cut(/\som\s(\d{1,2})()()\s/i))) {
+    const h = +m[1], mm = +(m[2] || m[3] || 0);
+    if (h < 24 && mm < 60) time = `${pad(h)}:${pad(mm)}`;
+  }
+  // vak of sport
+  const words = s.toLowerCase();
+  const subj = S.get().subjects.find(x => new RegExp(`\\b${x.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(words));
+  if (subj) { area = 'study'; subjectId = subj.id; }
+  else if (SPORT.test(words)) area = 'sport';
+  else if (/\b(studie|school|leren|huiswerk|opdracht|verslag)\b/i.test(words)) area = 'study';
+  if (cut(/\s#?taak\s/i)) kind = 'task';
+  else if (time && (EVENTW.test(words) || end)) kind = 'event';
+  if (kind === 'event' && !end) { const [h, mm] = time.split(':').map(Number); const e = Math.min(23 * 60 + 59, h * 60 + mm + 60); end = `${pad(Math.floor(e / 60))}:${pad(e % 60)}`; }
+
+  let title = s.replace(/\s+/g, ' ').trim().replace(/^(op|om)\s/i, '');
+  title = title ? title[0].toUpperCase() + title.slice(1) : '';
+  return { title, date, time, end: kind === 'event' ? end : null, area, subjectId, kind, later };
+}
+
+export function quickChips(p) {
+  const a = S.AREAS[p.area];
+  const subj = p.subjectId && S.subject(p.subjectId);
+  return [
+    `<span class="qc" style="--c:${p.kind === 'event' ? 'var(--red)' : 'var(--blue)'}">${p.kind === 'event' ? 'Afspraak' : 'Taak'}</span>`,
+    `<span class="qc">${p.date ? esc(S.relDay(p.date)) : 'Later'}</span>`,
+    p.time ? `<span class="qc">${p.time}${p.end ? '–' + p.end : ''}</span>` : '',
+    `<span class="qc" style="--c:${subj?.color || a.color}">${esc(subj ? subj.name : a.name)}</span>`,
+  ].join('');
+}
+
+export function quickBar(placeholder = 'Snel iets toevoegen…') {
+  return `<form class="quick glass" data-quick autocomplete="off">
+    <span class="qi">${icon.plus}</span>
+    <input type="text" enterkeyhint="done" placeholder="${esc(placeholder)}" aria-label="Snel toevoegen">
+    <button type="submit" class="qgo" aria-label="Toevoegen">${icon.check}</button>
+    <div class="qprev"></div></form>`;
+}
+export function bindQuick(root, opts = {}) {
+  const f = root.querySelector('[data-quick]'); if (!f) return;
+  const inp = f.querySelector('input'), prev = f.querySelector('.qprev');
+  const upd = () => {
+    const v = inp.value.trim();
+    f.classList.toggle('has', !!v);
+    prev.innerHTML = v ? quickChips(parseQuick(v)) : document.activeElement === inp ? '<span class="qhint">Probeer: <b>morgen 14:00 les geluid</b>, <b>vrijdag gym</b> of <b>ooit kast opruimen</b></span>' : '';
+    f.classList.toggle('hint', !v && document.activeElement === inp);
+  };
+  inp.addEventListener('input', upd);
+  inp.addEventListener('focus', upd);
+  inp.addEventListener('blur', () => setTimeout(upd, 150));
+  f.addEventListener('submit', e => {
+    e.preventDefault();
+    const v = inp.value.trim(); if (!v) return;
+    const p = parseQuick(v);
+    if (!p.title) return toast('Geef het nog een naam', '✏️');
+    if (opts.date && p.date === S.today() && !/vandaag/i.test(v)) p.date = opts.date;
+    inp.value = ''; upd(); inp.blur();
+    const { later, ...item } = p;
+    withUndo(`Toegevoegd · ${p.date ? S.relDay(p.date).toLowerCase() : 'later'}${p.time ? ' ' + p.time : ''}`, p.kind === 'event' ? '📅' : '✅', () => S.addItem(item));
+  });
+}
+
+// ---------- beloning laten vliegen ----------
+let lastTap = { x: innerWidth / 2, y: innerHeight / 2 };
+addEventListener('pointerdown', e => { lastTap = { x: e.clientX, y: e.clientY }; }, true);
+export function flyReward(text) {
+  const tab = document.querySelector('.tab[data-tab="city"]');
+  if (!tab || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const r = tab.getBoundingClientRect();
+  const el = document.createElement('div');
+  el.className = 'fly';
+  el.textContent = text;
+  el.style.left = lastTap.x + 'px'; el.style.top = lastTap.y + 'px';
+  document.body.append(el);
+  const dx = r.left + r.width / 2 - lastTap.x, dy = r.top + 8 - lastTap.y;
+  el.animate([
+    { transform: 'translate(-50%,-50%) scale(.6)', opacity: 0 },
+    { transform: 'translate(-50%,-120%) scale(1.15)', opacity: 1, offset: .25 },
+    { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.5)`, opacity: .9 },
+  ], { duration: 900, easing: 'cubic-bezier(.5,0,.3,1)' }).onfinish = () => {
+    el.remove();
+    tab.classList.remove('bump'); void tab.offsetWidth; tab.classList.add('bump');
+  };
+}
+
+// stip op het Stad-tabje: bijna een level hoger, of een gebouw dreigt te vervallen
+export function cityBadge() {
+  const tab = document.querySelector('.tab[data-tab="city"]'); if (!tab) return;
+  const keys = Object.keys(S.BUILDINGS);
+  const warn = keys.some(k => { const b = S.buildingState(k); return b.idle !== null && b.idle >= S.DECAY_DAYS - 1; });
+  const near = keys.some(k => { const b = S.buildingState(k); return b.level < S.MAX_LEVEL && b.level > 0 && b.progress >= .85; });
+  tab.dataset.badge = warn ? 'warn' : near ? 'near' : '';
+  tab.setAttribute('aria-label', 'Stad' + (warn ? ', een gebouw heeft aandacht nodig' : near ? ', bijna een level hoger' : ''));
+}

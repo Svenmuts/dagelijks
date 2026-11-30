@@ -76,7 +76,7 @@ const fresh = () => {
   return {
     v: 1,
     created: t,
-    settings: { name: 'Sven', notifications: false, focusMinutes: 25 },
+    settings: { name: 'Sven', notifications: false, focusMinutes: 25, theme: 'auto' },
     items: [],        // {id,title,kind:'task'|'event',date,time,end,area,done,doneAt,top,subjectId,seriesId}
     series: [],       // herhalingen: {id, rule, start, end, upto, tpl}
     habits: [

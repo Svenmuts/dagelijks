@@ -5,7 +5,8 @@ import { notify } from './notify.js';
 
 let el = null, tick = null, wakeLock = null;
 const PRESETS = [15, 25, 45, 60, 90];
-const local = { minutes: null, subjectId: null };
+const local = { minutes: null, subjectId: null, done: null }; // done = {minutes, name} na een sessie
+const sessionsToday = () => S.get().sessions.filter(x => x.date === S.today());
 
 export function openFocus() {
   if (el) return;
@@ -23,6 +24,7 @@ export function openFocus() {
 
 function close() {
   if (!el) return;
+  local.done = null;
   const e = el; el = null;
   clearInterval(tick);
   releaseWake();
@@ -38,9 +40,26 @@ function draw() {
   const R = 140, C = 2 * Math.PI * R;
   const subj = S.subject(f ? f.subjectId : local.subjectId);
   const todayMin = S.studyMinutes(S.today(), S.today());
-  if (!f) {
+  const ses = sessionsToday();
+  const counter = `${ses.length} ${ses.length === 1 ? 'sessie' : 'sessies'} · ${S.fmtMin(todayMin)}`;
+  el.classList.toggle('break', !!f?.break);
+  if (!f && local.done) {
+    const dn = local.done;
     el.innerHTML = `
-      <div class="top"><button data-close>Sluit</button><span class="muted" style="font-size:15px">Vandaag ${S.fmtMin(todayMin)}</span></div>
+      <div class="top"><button data-close>Sluit</button><span class="muted" style="font-size:calc(15 * var(--u))">Vandaag ${counter}</span></div>
+      <div class="spacer" style="flex:.7"></div>
+      ${dn.break ? `<div class="done-em">☕️</div><h2>Pauze voorbij</h2><div class="subj">Klaar voor de volgende ronde?</div>`
+        : `<div class="done-em">🎉</div><h2>Sessie klaar!</h2><div class="subj">${dn.minutes} min ${esc(dn.name)} · je school groeit 🏫</div>`}
+      <div class="sessions" aria-label="${ses.length} sessies vandaag">${ses.map((x, i) => `<i style="--c:${S.subject(x.subjectId)?.color || 'var(--indigo)'};animation-delay:${i * 60}ms"></i>`).join('')}</div>
+      <div class="count">${ses.length === 1 ? 'Je eerste sessie van vandaag' : `${ses.length} sessies vandaag`}</div>
+      <div class="spacer"></div>
+      <div class="ctrl col">
+        ${dn.break ? '' : `<button class="pill-btn start" data-break style="background:var(--green)">5 min pauze</button>`}
+        <button class="pill-btn ${dn.break ? 'start' : 'sec'}" data-again>Nog een sessie van ${local.minutes} min</button>
+      </div>`;
+  } else if (!f) {
+    el.innerHTML = `
+      <div class="top"><button data-close>Sluit</button><span class="muted" style="font-size:calc(15 * var(--u))">Vandaag ${counter}</span></div>
       <h2>Focus</h2><div class="subj">Telefoon weg, even alleen dit.</div>
       <div class="dial"><svg viewBox="0 0 300 300"><circle class="bg" cx="150" cy="150" r="${R}"/></svg>
         <div class="t"><b>${String(local.minutes).padStart(2, '0')}:00</b><span>minuten</span></div></div>
@@ -53,34 +72,34 @@ function draw() {
   } else {
     const ms = left(f), total = f.minutes * 60000;
     el.innerHTML = `
-      <div class="top"><button data-close>Verberg</button><span class="muted" style="font-size:15px">${f.pausedLeft != null ? 'Gepauzeerd' : 'Bezig'}</span></div>
+      <div class="top"><button data-close>Verberg</button><span class="muted" style="font-size:calc(15 * var(--u))">${f.pausedLeft != null ? 'Gepauzeerd' : 'Bezig'}</span></div>
       <div class="spacer" style="flex:.6"></div>
-      <h2>${esc(subj?.name || 'Focus')}</h2><div class="subj">${f.minutes} minuten focus</div>
+      <h2>${f.break ? 'Pauze' : esc(subj?.name || 'Focus')}</h2><div class="subj">${f.break ? 'Even weg van je scherm, strek je benen.' : `${f.minutes} minuten focus · sessie ${ses.length + 1} vandaag`}</div>
       <div class="dial ${f.pausedLeft == null ? 'running' : ''}"><svg viewBox="0 0 300 300"><circle class="bg" cx="150" cy="150" r="${R}"/>
-        <circle class="fg" cx="150" cy="150" r="${R}" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - ms / total)}" style="stroke:${subj?.color || 'var(--indigo)'}"/></svg>
+        <circle class="fg" cx="150" cy="150" r="${R}" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - ms / total)}" style="stroke:${f.break ? 'var(--green)' : subj?.color || 'var(--indigo)'}"/></svg>
         <div class="t"><b data-left>${mmss(ms)}</b><span>${f.pausedLeft != null ? 'tik op hervat' : 'nog te gaan'}</span></div></div>
       <div class="spacer"></div>
-      <p class="muted center" style="font-size:13px;margin:0 0 14px">Sluit je de app? De timer loopt gewoon door.</p>
+      <p class="muted center" style="font-size:calc(13 * var(--u));margin:0 0 14px">Sluit je de app? De timer loopt gewoon door.</p>
       <div class="ctrl">
-        <button class="pill-btn sec" data-stop>Stop</button>
-        <button class="pill-btn start" data-pause>${f.pausedLeft != null ? 'Hervat' : 'Pauze'}</button>
+        <button class="pill-btn sec" data-stop>${f.break ? 'Sla over' : 'Stop'}</button>
+        <button class="pill-btn start" data-pause>${f.pausedLeft != null ? 'Hervat' : f.break ? 'Wacht even' : 'Pauze'}</button>
       </div>`;
   }
 
   el.onclick = e => {
     const t = e.target, st = S.get();
     if (t.closest('[data-close]')) return close();
+    if (t.closest('[data-break]')) {
+      const now = Date.now(); local.done = null;
+      S.update(s => { s.focus = { break: true, subjectId: null, minutes: 5, startedAt: now, endsAt: now + 5 * 60000, pausedLeft: null }; });
+      requestWake(); return draw();
+    }
+    if (t.closest('[data-again]')) { local.done = null; return startSession(); }
     const step = t.closest('[data-step]');
     if (step) { local.minutes = Math.min(180, Math.max(5, local.minutes + +step.dataset.step)); return draw(); }
     const pr = t.closest('[data-preset]'); if (pr) { local.minutes = +pr.dataset.preset; return draw(); }
     const sj = t.closest('[data-subj]'); if (sj) { local.subjectId = sj.dataset.subj; return draw(); }
-    if (t.closest('[data-start]')) {
-      if (!local.subjectId) { toast('Voeg eerst een vak toe bij Doelen', '📚'); return; }
-      const now = Date.now();
-      S.update(s => { s.focus = { subjectId: local.subjectId, minutes: local.minutes, startedAt: now, endsAt: now + local.minutes * 60000, pausedLeft: null }; s.settings.focusMinutes = local.minutes; });
-      requestWake();
-      return draw();
-    }
+    if (t.closest('[data-start]')) return startSession();
     if (t.closest('[data-pause]')) {
       S.update(s => {
         const f = s.focus; if (!f) return;
@@ -93,12 +112,21 @@ function draw() {
       const f = st.focus;
       const done = (f.minutes * 60000 - left(f)) / 60000;
       S.update(s => { s.focus = null; });
-      if (done >= 1) { S.addSession(f.subjectId, done); toast(`${S.fmtMin(done)} bij ${S.subject(f.subjectId)?.name || 'studie'} opgeteld`, '📚'); }
+      if (f.break) toast('Pauze gestopt', '☕️');
+      else if (done >= 1) { S.addSession(f.subjectId, done); toast(`${S.fmtMin(done)} bij ${S.subject(f.subjectId)?.name || 'studie'} opgeteld`, '📚'); }
       else toast('Sessie gestopt', '⏹️');
       releaseWake();
       return draw();
     }
   };
+}
+
+function startSession() {
+  if (!local.subjectId) { toast('Voeg eerst een vak toe bij Doelen', '📚'); return; }
+  const now = Date.now();
+  S.update(s => { s.focus = { subjectId: local.subjectId, minutes: local.minutes, startedAt: now, endsAt: now + local.minutes * 60000, pausedLeft: null }; s.settings.focusMinutes = local.minutes; });
+  requestWake();
+  draw();
 }
 
 function update() {
@@ -119,12 +147,18 @@ export function checkFocusFinished() {
 function finish(silent) {
   const f = S.get().focus; if (!f) return;
   S.update(s => { s.focus = null; });
+  releaseWake();
+  if (f.break) {
+    if (!silent) notify('Pauze voorbij ☕️', 'Klaar voor de volgende focussessie?');
+    if (el) { local.done = { break: true }; draw(); } else toast('Pauze voorbij', '☕️');
+    return;
+  }
   S.addSession(f.subjectId, f.minutes);
   const name = S.subject(f.subjectId)?.name || 'studie';
-  toast(`Klaar! ${f.minutes} min ${name}. Je school groeit 🏫`, '🎉');
   if (!silent) { confetti(); notify('Focussessie klaar 🎉', `${f.minutes} minuten ${name} gedaan. Neem even pauze.`); }
-  releaseWake();
-  if (el) draw();
+  local.subjectId = f.subjectId; local.minutes = f.minutes;
+  if (el) { local.done = { minutes: f.minutes, name }; draw(); }
+  else toast(`Klaar! ${f.minutes} min ${name}. Je school groeit 🏫`, '🎉');
 }
 
 async function requestWake() { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { } }

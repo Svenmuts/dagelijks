@@ -1,5 +1,5 @@
 import * as S from '../store.js';
-import { esc, icon, toast, sheet, confirmSheet, $ } from '../ui.js';
+import { esc, icon, toast, sheet, confirmSheet, segmented, $ } from '../ui.js';
 import { weekBars } from './goals.js';
 import * as N from '../notify.js';
 
@@ -40,7 +40,7 @@ export function render(root) {
     <section class="card">
       <div class="chart-head"><div><div class="k">Studie-uren</div><div class="big">${S.hours1(studyTotal)}<small> uur</small></div></div></div>
       ${weekBars(studyVals, 'var(--indigo)', t)}
-      ${perSubject.length ? `<div class="mt">${perSubject.map(x => `<div style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px">
+      ${perSubject.length ? `<div class="mt">${perSubject.map(x => `<div style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:calc(14 * var(--u))">
         <span class="dot" style="--c:${x.s.color}"></span><span style="flex:1">${esc(x.s.name)}</span><span class="muted">${S.fmtMin(x.m)}</span></div>
         <div class="progress" style="margin:4px 0 0 18px;--c:${x.s.color}"><i style="width:${(x.m / studyTotal) * 100}%"></i></div>`).join('')}</div>` : ''}
     </section>
@@ -55,6 +55,8 @@ export function render(root) {
 
     <div class="section-title">Instellingen</div>
     <div class="list">
+      <div class="row static theme-row"><span class="ic" style="--c:var(--indigo)">${icon.moon}</span><div class="main">Weergave</div>
+        ${segmented([['auto', 'Auto'], ['light', 'Licht'], ['dark', 'Donker']], st.settings.theme || 'auto', 'theme')}</div>
       <button class="row" data-name><span class="ic" style="--c:var(--label-2)">${icon.person}</span><div class="main">Naam</div><span class="trail">${esc(st.settings.name)} ${icon.chev}</span></button>
       <div class="row static" data-notif role="switch" aria-checked="${st.settings.notifications}"><span class="ic" style="--c:var(--red)">${icon.bell}</span>
         <div class="main"><div class="title">Meldingen</div><div class="sub">Focustimer klaar, afspraak over 15 min</div></div>
@@ -75,6 +77,8 @@ export function render(root) {
     const tg = e.target;
     const wkb = tg.closest('[data-wk]');
     if (wkb && !wkb.disabled) { ui.week = S.addDays(ui.week, +wkb.dataset.wk * 7); return render(root); }
+    const th = tg.closest('[data-seg="theme"] [data-segval]');
+    if (th) return S.update(s => { s.settings.theme = th.dataset.segval; });
     if (tg.closest('[data-name]')) return nameSheet();
     if (tg.closest('[data-notiftoggle]') || tg.closest('[data-notif]')) {
       if (st.settings.notifications) { N.disable(); toast('Meldingen uit', '🔕'); }

@@ -3,6 +3,7 @@ import * as S from '../store.js';
 import { esc, icon, sheet, toast, checkbox, $, $$ } from '../ui.js';
 import { itemSheet } from '../sheets.js';
 import { itemRow } from './today.js';
+import { bindSwipe, toggleWithUndo } from '../ux.js';
 
 const HOUR = 56; // px per uur
 const ui = { mode: 'day', sel: null, month: null, scrollTo: true, dir: 0 };
@@ -80,7 +81,8 @@ function dayView(t) {
         return `<div class="ev ${b.it.kind} ${b.it.done ? 'done' : ''} ${h < 40 ? 'short' : ''} ${S.isRecent(b.it.id) ? 'pop' : ''}" data-edit="${b.it.id}"
           style="--c:${c};top:${b.s / 60 * HOUR + 13}px;height:${h}px;left:calc(56px + (100% - 60px) * ${b.col / b.cols});width:calc((100% - 60px) / ${b.cols} - 2px)">
           ${b.it.kind === 'task' ? `<button data-toggle="${b.it.id}" aria-label="Afvinken">${checkbox(b.it.done, c)}</button>` : ''}
-          <div class="tx"><b>${esc(b.it.title)}</b>${h >= 40 ? `<span>${b.it.time}${b.it.end ? '–' + b.it.end : ''}</span>` : ''}</div></div>`;
+          <div class="tx"><b>${esc(b.it.title)}</b>${h >= 40 ? `<span>${b.it.time}${b.it.end ? '–' + b.it.end : ''}</span>` : ''}</div>
+          <span class="grip" data-grip aria-hidden="true"></span></div>`;
       }).join('')}
       ${d === t ? `<div class="now" style="top:${nowMin / 60 * HOUR + 12}px"><span>${hhmm(nowMin)}</span></div>` : ''}
     </div>`;
@@ -138,7 +140,7 @@ function laterView() {
     ${later.length ? `<div class="list">${later.map(i => `
       <div class="row" style="--inset:16px">
         <div class="main"><div class="title">${esc(i.title)}</div><div class="sub">${S.AREAS[i.area].name}</div></div>
-        <button class="pill-btn tinted" style="height:32px;padding:0 12px;font-size:14px;--c:var(--red)" data-plan="${i.id}">Inplannen</button>
+        <button class="pill-btn tinted" style="height:32px;padding:0 12px;font-size:calc(14 * var(--u));--c:var(--red)" data-plan="${i.id}">Inplannen</button>
       </div>`).join('')}</div>`
       : `<div class="list"><div class="empty"><span class="em">📥</span>Dingen die ooit moeten maar nog geen datum hebben, zet je hier.</div></div>`}
     <div class="section-title">Verder vooruit</div>
@@ -170,6 +172,7 @@ export function render(root) {
     el.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
     el.addEventListener('touchend', e => {
       if (x0 === null) return;
+      if (Date.now() - dragAt < 400) { x0 = null; return; }
       const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
       if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
       const dir = dx < 0 ? 1 : -1;
@@ -180,10 +183,15 @@ export function render(root) {
     });
   });
 
+  bindSwipe(root);
+  const tlEl = $('[data-timeline]', root);
+  if (tlEl) bindDrag(tlEl);
+
   root.onclick = e => {
     const tg = e.target;
+    if (Date.now() - dragAt < 400) return;
     const tog = tg.closest('[data-toggle]');
-    if (tog) { e.stopPropagation(); return S.toggleItem(tog.dataset.toggle); }
+    if (tog) { e.stopPropagation(); return toggleWithUndo(tog.dataset.toggle); }
     const day = tg.closest('[data-day]');
     if (day) { go(day.dataset.day); ui.scrollTo = true; return render(root); }
     const md = tg.closest('[data-mday]');
@@ -215,13 +223,72 @@ export function render(root) {
   };
 }
 
+// ---------- blokken slepen (lang indrukken) en uitrekken (greep onderaan) ----------
+let dragAt = 0;
+const SNAP = 15;
+function bindDrag(tl) {
+  let st = null, timer = null;
+  const reset = () => { clearTimeout(timer); timer = null; };
+  tl.addEventListener('touchstart', e => {
+    const ev = e.target.closest('.ev');
+    if (!ev || e.target.closest('[data-toggle]') || e.touches.length > 1) return;
+    const it = S.get().items.find(i => i.id === ev.dataset.edit); if (!it || !it.time) return;
+    const s0 = toMin(it.time);
+    let e0 = it.end ? toMin(it.end) : s0 + (it.kind === 'event' ? 60 : 30);
+    if (e0 <= s0) e0 = s0 + 30;
+    const begin = mode => {
+      st.mode = mode;
+      ev.classList.add('dragging', 'lift'); tl.classList.add('dragmode');
+      navigator.vibrate?.(10);
+      ev.insertAdjacentHTML('beforeend', `<span class="drag-t"></span>`);
+      label();
+    };
+    st = { ev, it, s0, e0, y0: e.touches[0].clientY, x0: e.touches[0].clientX, mode: null, ns: s0, ne: e0, begin };
+    if (e.target.closest('[data-grip]')) begin('resize');
+    else timer = setTimeout(() => { timer = null; if (st) begin('move'); }, 380);
+  }, { passive: true });
+  const label = () => { const t = st.ev.querySelector('.drag-t'); if (t) t.textContent = `${hhmm(st.ns)}–${hhmm(st.ne)}`; };
+  tl.addEventListener('touchmove', e => {
+    if (!st) return;
+    const t = e.touches[0], dy = t.clientY - st.y0;
+    if (!st.mode) { if (Math.abs(dy) > 8 || Math.abs(t.clientX - st.x0) > 8) { reset(); st = null; } return; }
+    e.preventDefault();
+    const delta = Math.round(dy / HOUR * 60 / SNAP) * SNAP;
+    if (st.mode === 'move') {
+      const dur = st.e0 - st.s0;
+      st.ns = Math.max(0, Math.min(24 * 60 - dur, st.s0 + delta)); st.ne = st.ns + dur;
+      st.ev.style.top = `${st.ns / 60 * HOUR + 13}px`;
+    } else {
+      st.ne = Math.max(st.s0 + SNAP, Math.min(24 * 60 - 1, st.e0 + delta));
+      st.ev.style.height = `${Math.max(24, (st.ne - st.s0) / 60 * HOUR - 2)}px`;
+    }
+    label();
+  }, { passive: false });
+  const end = () => {
+    reset();
+    if (!st) return;
+    const { mode, it, ns, ne, s0, e0, ev } = st; st = null;
+    if (!mode) return;
+    dragAt = Date.now();
+    ev.classList.remove('dragging'); tl.classList.remove('dragmode');
+    if (ns === s0 && ne === e0) { ev.querySelector('.drag-t')?.remove(); ev.classList.remove('lift'); return; }
+    const patch = { time: hhmm(ns) };
+    if (it.end || mode === 'resize' || it.kind === 'event') patch.end = hhmm(Math.min(ne, 24 * 60 - 1));
+    S.editItem(it.id, patch);
+    toast(`${it.title}: ${patch.time}${patch.end ? '–' + patch.end : ''}`, mode === 'move' ? '🕑' : '↕️');
+  };
+  tl.addEventListener('touchend', end);
+  tl.addEventListener('touchcancel', end);
+  tl.addEventListener('contextmenu', e => { if (e.target.closest('.ev')) e.preventDefault(); });
+}
+
 function planSheet(id) {
   const it = S.get().items.find(i => i.id === id);
   const t = S.today();
   const opts = [0, 1, 2, 3, 4, 5, 6].map(n => S.addDays(t, n));
   sheet({
     title: 'Inplannen', left: 'Annuleer',
-    body: `<p class="muted center" style="margin:0 0 14px;font-size:15px">${esc(it.title)}</p>
+    body: `<p class="muted center" style="margin:0 0 14px;font-size:calc(15 * var(--u))">${esc(it.title)}</p>
       <div class="list">${opts.map(d => `<button class="row" data-d="${d}" style="--inset:16px"><div class="main">${esc(S.relDay(d))}</div><span class="trail">${esc(S.shortDate(d))} ${icon.chev}</span></button>`).join('')}</div>
       <div class="form-group mt"><label class="field"><span>Andere datum</span><input type="date" id="p-d" min="${t}"></label></div>`,
     onMount(el, close) {

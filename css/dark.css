@@ -1,0 +1,58 @@
+/* ============ Donkere modus ============
+   Wordt actief via de klasse .dark op <html> (automatisch of via Profiel > Weergave). */
+html.dark {
+  color-scheme: dark;
+  --mix: #1C1C1E;
+  --bg: #000;
+  --card: #1C1C1E;
+  --fill: rgba(118, 118, 128, .28);
+  --fill-2: rgba(118, 118, 128, .18);
+  --sep: rgba(84, 84, 88, .55);
+  --label: #fff;
+  --label-2: rgba(235, 235, 245, .6);
+  --label-3: rgba(235, 235, 245, .3);
+  --blue: #0A84FF; --indigo: #5E5CE6; --orange: #FF9F0A; --green: #30D158; --red: #FF453A; --teal: #40C8E0; --yellow: #FFD60A; --pink: #FF375F;
+  --glass-bg: rgba(40, 40, 46, .55);
+  --glass-strong: #1C1C1E;
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, .10), inset 0 0 0 .5px rgba(255, 255, 255, .08);
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, .4);
+  background: #000;
+}
+html.dark body { background: radial-gradient(90vw 50vh at 10% 0%, rgba(40, 60, 110, .35), transparent 70%), #000; color: var(--label); }
+html.dark .tabbar { background: rgba(36, 36, 40, .72); box-shadow: var(--glass-edge), 0 8px 24px rgba(0, 0, 0, .5); }
+html.dark .tab { color: rgba(235, 235, 245, .7); }
+html.dark .tab.on { color: var(--blue); }
+html.dark .tab-ind { background: rgba(255, 255, 255, .12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12); }
+html.dark .row:active:not(.static) { background: rgba(255, 255, 255, .06); }
+html.dark .seg { background: rgba(118, 118, 128, .24); }
+html.dark .seg .thumb { background: #636366; box-shadow: 0 3px 8px rgba(0, 0, 0, .3); }
+html.dark .chip { background: #2C2C2E; box-shadow: none; }
+html.dark .chip.on { background: var(--c, var(--blue)); }
+html.dark .circle-btn:not(.solid) { background: #2C2C2E; }
+html.dark .pill-btn:not(.blue):not(.tinted):not(.start):not(.sec) { background: #2C2C2E; color: #fff; }
+html.dark .hero .pill-btn, html.dark .focus-card .go { background: rgba(255, 255, 255, .92); color: #222; }
+html.dark .focus-card .go { color: var(--indigo); }
+html.dark .habit.add { background: transparent; }
+html.dark .switch { background: rgba(120, 120, 128, .32); }
+html.dark .backdrop { background: rgba(0, 0, 0, .5); }
+html.dark .sheet { background: rgba(28, 28, 30, .9); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 -6px 40px rgba(0, 0, 0, .6); }
+html.dark .sheet .bar .l { background: rgba(118, 118, 128, .3); color: #fff; }
+html.dark .sheet .grab i { background: rgba(235, 235, 245, .3); }
+html.dark .form-group, html.dark .card, html.dark .list, html.dark .stat, html.dark .big-btn, html.dark .ex, html.dark .slider-wrap,
+html.dark .habit:not(.add):not(.on), html.dark .energy button, html.dark .shop button, html.dark .strip { background: #1C1C1E; box-shadow: none; }
+html.dark .field input, html.dark .field textarea, html.dark .ex-h input, html.dark .set-row input { color: #fff; }
+html.dark .toast { background: rgba(44, 44, 46, .9); color: #fff; }
+html.dark .glass { background: rgba(30, 30, 34, .7); }
+html.dark .bld button { background: rgba(255, 255, 255, .08); }
+html.dark .city-wrap { background: linear-gradient(#0E1A33 0%, #1A2747 55%, #000 100%); }
+html.dark .view:has(> .cal) { background: #000; }
+html.dark .cal-sticky { background: rgba(18, 18, 20, .94); box-shadow: 0 .5px 0 rgba(255, 255, 255, .1); }
+html.dark .cal-link, html.dark .cal-today { background: rgba(44, 44, 46, .9); box-shadow: none; }
+html.dark .cal-d.sel .n { background: #fff; color: #000; }
+html.dark .cal-d i.has { background: #636366; }
+html.dark .ev, html.dark .cal-allday .ad { color: color-mix(in srgb, var(--c) 70%, white); background: color-mix(in srgb, var(--c) 28%, #1C1C1E); box-shadow: none; }
+html.dark .focus { background: radial-gradient(80vw 60vh at 50% 30%, rgba(94, 92, 230, .3), transparent 70%), #000; }
+html.dark .focus .picker button, html.dark .focus .ctrl .sec { background: #2C2C2E; box-shadow: none; }
+html.dark .avatar { background: linear-gradient(135deg, #3A5BA8, #5E5CE6); }
+html.dark .hero.morning { background: linear-gradient(140deg, #2B4A8A 0%, #3A3A9A 55%, #5B3F9E 100%); }
+html.dark .summary .ring .bg, html.dark .ring .bg { stroke: rgba(118, 118, 128, .3); }

@@ -7,6 +7,9 @@ import * as City from './views/city.js';
 import * as Profile from './views/profile.js';
 import { checkFocusFinished, openFocus } from './focus.js';
 import { reminderTick } from './notify.js';
+import { applyTheme, flyReward, cityBadge } from './ux.js';
+
+applyTheme();
 
 const TABS = [
   ['today', 'Vandaag', icon.sun, Today],
@@ -31,11 +34,12 @@ function go(name, keepScroll = false) {
   const y = view.scrollTop;
   tab[3].render(view);
   view.scrollTop = same || keepScroll ? y : (scrolls[current] || 0);
-  if (!same) { view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter'); }
+  if (!same) { view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter'); clearTimeout(go.t); go.t = setTimeout(() => view.classList.remove('enter'), 900); }
   bar.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === current));
   const idx = TABS.findIndex(t => t[0] === current);
   bar.querySelector('.tab-ind').style.transform = `translateX(${idx * 100}%)`;
   try { sessionStorage.setItem('tab', current); } catch { }
+  cityBadge();
 }
 
 bar.innerHTML = '<span class="tab-ind" aria-hidden="true"></span>' + TABS.map(([k, l, ic]) => `<button class="tab" data-tab="${k}" aria-label="${l}">${ic}<span>${l}</span></button>`).join('');
@@ -49,11 +53,14 @@ bar.addEventListener('click', e => {
 let pending = false;
 S.subscribe(() => {
   if (pending) return; pending = true;
-  queueMicrotask(() => { pending = false; go(current, true); });
+  queueMicrotask(() => { pending = false; applyTheme(); go(current, true); });
 });
 
 // beloningen laten zien
 S.onReward(r => {
+  if (r.type === 'task') flyReward(r.item.top ? '+15' : '+10');
+  else if (r.type === 'habit') flyReward('+5');
+  else if (r.type === 'focus') flyReward('+' + Math.round(r.minutes));
   if (r.type === 'level') toast(`${S.BUILDINGS[r.building].name} is nu level ${r.level}!`, S.BUILDINGS[r.building].emoji);
   else if (r.type === 'day') { confetti(); setTimeout(() => toast('Dag voltooid! +3 🪙 voor je stad', '🎉'), 300); }
 });

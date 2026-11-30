@@ -98,7 +98,7 @@ function habits() {
     ${st.habits.length ? `<div class="list">${st.habits.map(h => {
       const sk = S.habitStreak(h.id);
       return `<button class="row" data-habit="${h.id}" style="--inset:62px">
-        <span style="font-size:26px;width:34px;text-align:center">${h.emoji}</span>
+        <span style="font-size:calc(26 * var(--u));width:34px;text-align:center">${h.emoji}</span>
         <div class="main"><div class="title">${esc(h.title)}</div>
         <div class="sub">${h.days.length === 7 ? 'Elke dag' : h.days.map(d => DAYS[d]).join(' ')}${sk ? ` · 🔥 ${sk}` : ''}</div>
         <div style="display:flex;gap:4px;margin-top:6px">${last7.map(d => `<i style="width:16px;height:6px;border-radius:3px;background:${S.habitDone(d, h.id) ? 'var(--green)' : h.days.includes(S.dow(d)) ? 'var(--fill)' : 'transparent'}"></i>`).join('')}</div></div>

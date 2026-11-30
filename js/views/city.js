@@ -73,8 +73,8 @@ function shop() {
   sheet({
     title: 'Decoreren', left: 'Klaar',
     body: `
-      <div class="card center" style="margin-bottom:14px"><div style="font-size:28px;font-weight:700">🪙 ${st.city.coins}</div>
-      <div class="muted" style="font-size:14px;margin-top:4px">Munten verdien je met een voltooide dag (+3) en focussessies van 25+ min (+1).</div></div>
+      <div class="card center" style="margin-bottom:14px"><div style="font-size:calc(28 * var(--u));font-weight:700">🪙 ${st.city.coins}</div>
+      <div class="muted" style="font-size:calc(14 * var(--u));margin-top:4px">Munten verdien je met een voltooide dag (+3) en focussessies van 25+ min (+1).</div></div>
       <div class="shop">${S.DECOR.map(d => `<button data-buy="${d.kind}" ${st.city.coins < d.price || !free ? 'disabled' : ''}>
         <span class="e">${d.emoji}</span>${esc(d.name)}<span class="p">🪙 ${d.price}</span></button>`).join('')}</div>
       <p class="foot-note center mt">${free ? `Nog ${free} vrije plekken in je stad.` : 'Je stad zit vol. Wat een plaatje!'}</p>`,

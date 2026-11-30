@@ -28,6 +28,7 @@ export const icon = {
   inbox: svg('<path d="M3.5 13.5l2.5-8h12l2.5 8v5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M3.5 13.5h5l1 2.5h5l1-2.5h5"/>'),
   download: svg('<path d="M12 4v11M7 10.5l5 5 5-5M4.5 20h15"/>'),
   upload: svg('<path d="M12 16V5M7 9.5l5-5 5 5M4.5 20h15"/>'),
+  moon: svg('<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>'),
   sparkle: svg('<path d="M12 3l2 5.5L19.5 10.5 14 12.5 12 18l-2-5.5L4.5 10.5 10 8.5z"/>'),
 };
 
@@ -129,12 +130,24 @@ export const closeAllSheets = () => [...openSheets].forEach(c => c());
 
 // ---------- Toast ----------
 let toastEl, toastT;
-export function toast(text, emoji = '✨') {
-  if (!toastEl) { toastEl = document.createElement('div'); toastEl.className = 'toast glass'; document.body.append(toastEl); }
-  toastEl.innerHTML = `<span class="e">${emoji}</span><span>${esc(text)}</span>`;
+let toastAction = null;
+// action: { label, run } geeft een knop (bijv. "Ongedaan maken")
+export function toast(text, emoji = '✨', action = null) {
+  if (!toastEl) {
+    toastEl = document.createElement('div'); toastEl.className = 'toast glass'; toastEl.setAttribute('role', 'status'); document.body.append(toastEl);
+    toastEl.addEventListener('click', e => {
+      if (!e.target.closest('[data-tact]') || !toastAction) return;
+      const run = toastAction; toastAction = null; toastEl.classList.remove('show'); run();
+    });
+  }
+  // een beloning mag een undo-toast niet wegdrukken
+  if (!action && toastAction && toastEl.classList.contains('show')) return;
+  toastAction = action?.run || null;
+  toastEl.classList.toggle('act', !!action);
+  toastEl.innerHTML = `<span class="e">${emoji}</span><span class="tx">${esc(text)}</span>${action ? `<button class="tact" data-tact>${esc(action.label)}</button>` : ''}`;
   clearTimeout(toastT);
   requestAnimationFrame(() => toastEl.classList.add('show'));
-  toastT = setTimeout(() => toastEl.classList.remove('show'), 2600);
+  toastT = setTimeout(() => { toastEl.classList.remove('show'); toastAction = null; }, action ? 4500 : 2600);
 }
 
 // ---------- Confetti (voor een voltooide dag) ----------
@@ -167,7 +180,7 @@ export function confetti() {
 export function confirmSheet(title, text, yes, onYes) {
   sheet({
     title, left: 'Annuleer',
-    body: `<p class="muted center" style="margin:8px 8px 20px;font-size:15px">${esc(text)}</p>
+    body: `<p class="muted center" style="margin:8px 8px 20px;font-size:calc(15 * var(--u))">${esc(text)}</p>
       <button class="pill-btn full" style="background:var(--red);color:#fff" data-yes>${esc(yes)}</button>`,
     onMount(el, close) { el.querySelector('[data-yes]').onclick = () => { close(); onYes(); }; },
   });

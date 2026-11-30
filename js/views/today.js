@@ -2,6 +2,7 @@ import * as S from '../store.js';
 import { esc, icon, checkbox, ring } from '../ui.js';
 import { itemSheet, checkinSheet, habitSheet } from '../sheets.js';
 import { openFocus } from '../focus.js';
+import { swipeWrap, bindSwipe, quickBar, bindQuick, toggleWithUndo } from '../ux.js';
 
 const ENERGY = ['', '😴', '🥱', '🙂', '😊', '⚡'];
 // De ochtend-check-in kan alleen tot 11:00.
@@ -24,18 +25,47 @@ export function itemRow(it, opts = {}) {
     subj ? subj.name : '',
     it.seriesId ? '🔁' : '',
   ].filter(Boolean).join(' · ');
+  let html;
   if (it.kind === 'event') {
-    return `<button class="row" data-edit="${it.id}" style="--inset:16px">
+    html = `<button class="row" data-edit="${it.id}" style="--inset:16px">
       <span class="ev-bar" style="--c:${a.color}"></span>
       <div class="main"><div class="title">${esc(it.title)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>
       <span class="tag" style="--c:${a.color}">Afspraak</span></button>`;
-  }
-  return `<div class="row ${it.done ? 'done' : ''} ${isOver ? 'overdue' : ''} ${S.isRecent(it.id) ? 'pop' : ''}" data-edit="${it.id}" role="button" tabindex="0">
+  } else html = `<div class="row ${it.done ? 'done' : ''} ${isOver ? 'overdue' : ''} ${S.isRecent(it.id) ? 'pop' : ''}" data-edit="${it.id}" role="button" tabindex="0">
     <button data-toggle="${it.id}" aria-label="${it.done ? 'Markeer als open' : 'Afvinken'}">${checkbox(it.done, a.color)}</button>
     <div class="main"><div class="title">${esc(it.title)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>
     ${it.top ? '<span class="tag" style="--c:var(--orange)">Top 3</span>' : `<span class="dot" style="--c:${a.color}"></span>`}
   </div>`;
+  return opts.swipe === false ? html : swipeWrap(it, html);
 }
+
+const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+const endMin = i => i.end ? toMin(i.end) : toMin(i.time) + (i.kind === 'event' ? 60 : 30);
+const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const inMin = n => n < 60 ? `${n} min` : `${Math.floor(n / 60)} u${n % 60 ? ' ' + (n % 60) + ' min' : ''}`;
+
+// "Nu / straks": wat loopt er, wat komt eraan, of anders: wat is de volgende stap.
+function nowNext(d, top, tasks) {
+  const n = new Date(), nm = n.getHours() * 60 + n.getMinutes();
+  const timed = S.itemsOn(d).filter(i => i.time && !i.done);
+  const cur = timed.find(i => toMin(i.time) <= nm && endMin(i) > nm);
+  const next = timed.filter(i => toMin(i.time) > nm && i !== cur).sort((a, b) => toMin(a.time) - toMin(b.time))[0];
+  const rowOf = (lbl, it, sub, cls = '') => {
+    const c = (S.AREAS[it.area] || S.AREAS.plan).color;
+    return `<button class="nn ${cls}" data-edit="${it.id}" style="--c:${c}"><span class="lbl">${lbl}</span>
+      <span class="main"><b>${esc(it.title)}</b><span>${esc(sub)}</span></span>${icon.chev}</button>`;
+  };
+  const parts = [];
+  if (cur) parts.push(rowOf('Nu', cur, `tot ${hhmm(endMin(cur))} · nog ${inMin(endMin(cur) - nm)}`, 'now'));
+  if (next) parts.push(rowOf('Straks', next, `${next.time} · over ${inMin(toMin(next.time) - nm)}`));
+  if (!parts.length) {
+    const step = top.find(i => !i.done) || tasks.find(i => !i.done && !i.time);
+    if (step) parts.push(rowOf('Volgende', step, top.includes(step) ? 'Uit je top 3 · begin klein, 5 minuten is genoeg' : 'Geen afspraken meer vandaag'));
+  }
+  return parts.length ? `<section class="nownext glass">${parts.join('')}</section>` : '';
+}
+
+const ui = { showDone: false };
 
 export function render(root) {
   const st = S.get();
@@ -46,7 +76,9 @@ export function render(root) {
   const items = S.itemsOn(d).filter(i => !i.top);
   const events = items.filter(i => i.kind === 'event');
   const tasks = items.filter(i => i.kind === 'task');
-  const late = S.overdue();
+  const late = S.overdue().filter(l => !l.top);
+  const openTasks = [...late, ...tasks.filter(t => !t.done)];
+  const doneTasks = tasks.filter(t => t.done);
   const habits = S.habitsOn(d);
   const hDone = habits.filter(h => S.habitDone(d, h.id)).length;
   const studied = S.studyMinutes(d, d);
@@ -59,6 +91,8 @@ export function render(root) {
       <div><div class="eyebrow">${esc(S.longDate(d))}</div><h1>Vandaag</h1></div>
       <div class="actions"><button class="circle-btn solid" data-add aria-label="Toevoegen">${icon.plus}</button></div>
     </header>
+
+    ${quickBar()}
 
     ${!ci && checkinOpen() ? `
       <section class="hero morning">
@@ -77,21 +111,29 @@ export function render(root) {
         </div>
       </section>`}
 
+    ${nowNext(d, top, [...late, ...tasks])}
+
     ${ci ? `
       <div class="section-title">Top 3 ${ds.complete ? '<small>Dag voltooid 🎉</small>' : checkinOpen() ? `<button class="link" data-checkin>Wijzig</button>` : ''}</div>
-      ${top.length ? `<div class="list top3">${top.map((it, i) => `
+      ${top.length ? `<div class="list top3">${top.map((it, i) => swipeWrap(it, `
         <div class="row ${it.done ? 'done' : ''} ${S.isRecent(it.id) ? 'pop' : ''}" data-edit="${it.id}" role="button" tabindex="0">
           <button data-toggle="${it.id}" aria-label="Afvinken">${checkbox(it.done, 'var(--orange)', 'big')}</button>
           <div class="main"><div class="title" style="font-weight:500">${esc(it.title)}</div></div>
           <span class="num">${i + 1}</span>
-        </div>`).join('')}</div>
+        </div>`)).join('')}</div>
         ${!ds.complete ? `<p class="foot-note">Rond je top 3 af voor een voltooide dag: +3 🪙 voor je stad.</p>` : ''}`
       : checkinOpen() ? `<div class="list"><button class="row" data-checkin style="--inset:16px"><div class="main muted">Nog geen top 3 gekozen</div><span class="trail">Kies ${icon.chev}</span></button></div>` : ''}` : ''}
 
-    <div class="section-title" style="margin-top:22px"></div>
-    <button class="focus-card" data-focus>
+    ${habits.length ? `<div class="section-title">Gewoontes <small>${hDone}/${habits.length}</small></div>` : '<div class="section-title">Gewoontes</div>'}
+    <div class="habits">
+      ${habits.map(h => `<button class="habit ${S.habitDone(d, h.id) ? 'on' : ''} ${S.isRecent('h' + h.id) ? 'pop' : ''}" data-habit="${h.id}">
+        <span class="e">${h.emoji}</span><span class="n">${esc(h.title)}</span></button>`).join('')}
+      <button class="habit add" data-newhabit><span class="e" style="background:none">${icon.plus}</span><span class="n">Nieuwe</span></button>
+    </div>
+
+    <button class="focus-card" data-focus style="margin-top:22px">
       <span class="ic">${icon.timer}</span>
-      <div><div class="t">${st.focus ? 'Focus loopt…' : 'Focussessie'}</div><div class="s">${studied ? `${S.fmtMin(studied)} gestudeerd vandaag` : 'Kies een vak en een tijd'}</div></div>
+      <div><div class="t">${st.focus ? (st.focus.break ? 'Pauze loopt…' : 'Focus loopt…') : 'Focussessie'}</div><div class="s">${studied ? `${S.fmtMin(studied)} gestudeerd vandaag` : 'Kies een vak en een tijd'}</div></div>
       <span class="go">${st.focus ? 'Open' : 'Start'}</span>
     </button>
 
@@ -100,24 +142,26 @@ export function render(root) {
       <div class="list">${events.map(e => itemRow(e)).join('')}</div>` : ''}
 
     <div class="section-title">Taken <button class="link" data-add>Nieuw</button></div>
-    ${tasks.length || late.length ? `<div class="list">${[...late.filter(l => !l.top), ...tasks].map(t => itemRow(t)).join('')}</div>`
-      : `<div class="list"><div class="empty"><span class="em">🌿</span>Geen andere taken voor vandaag.<br>Tik op + om iets toe te voegen.</div></div>`}
-
-    <div class="section-title">Gewoontes <small>${hDone}/${habits.length}</small></div>
-    <div class="habits">
-      ${habits.map(h => `<button class="habit ${S.habitDone(d, h.id) ? 'on' : ''} ${S.isRecent('h' + h.id) ? 'pop' : ''}" data-habit="${h.id}">
-        <span class="e">${h.emoji}</span><span class="n">${esc(h.title)}</span></button>`).join('')}
-      <button class="habit add" data-newhabit><span class="e" style="background:none">${icon.plus}</span><span class="n">Nieuwe</span></button>
-    </div>
+    ${openTasks.length ? `<div class="list">${openTasks.map(t => itemRow(t)).join('')}</div>`
+      : `<div class="list"><div class="empty"><span class="em">${doneTasks.length ? '✨' : '🌿'}</span>${doneTasks.length ? 'Alles van vandaag is af. Lekker bezig!' : 'Geen andere taken voor vandaag.<br>Typ hierboven of tik op + om iets toe te voegen.'}</div></div>`}
+    ${doneTasks.length ? `
+      <button class="done-toggle ${ui.showDone ? 'open' : ''}" data-showdone aria-expanded="${ui.showDone}">${icon.check}<span>${doneTasks.length} afgerond</span>${icon.chev}</button>
+      ${ui.showDone ? `<div class="list done-list">${doneTasks.map(t => itemRow(t)).join('')}</div>` : ''}` : ''}
+    <p class="foot-note center hint">Veeg een taak naar rechts om af te vinken, naar links voor morgen of verwijderen.</p>
   `;
+
+  bindQuick(root);
+  bindSwipe(root);
 
   root.onclick = e => {
     const t = e.target;
     const tog = t.closest('[data-toggle]');
-    if (tog) { e.stopPropagation(); S.toggleItem(tog.dataset.toggle); return; }
+    if (tog) { e.stopPropagation(); toggleWithUndo(tog.dataset.toggle); return; }
+    if (t.closest('[data-quick]')) return;
     if (t.closest('[data-add]')) return itemSheet({ date: d });
     if (t.closest('[data-checkin]')) return checkinOpen() ? checkinSheet() : render(root);
     if (t.closest('[data-focus]')) return openFocus();
+    if (t.closest('[data-showdone]')) { ui.showDone = !ui.showDone; return render(root); }
     const hb = t.closest('[data-habit]');
     if (hb) return S.toggleHabit(d, hb.dataset.habit);
     if (t.closest('[data-newhabit]')) return habitSheet();

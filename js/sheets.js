@@ -33,7 +33,7 @@ export function itemSheet({ item, date, kind, time } = {}) {
         ${w !== 'later' && it.kind === 'event' ? `<label class="field"><span>Einde</span><input type="time" id="f-end" value="${it.end || ''}"></label>` : ''}
         ${w !== 'later' && !series ? `<label class="field"><span>Herhaal</span><select id="f-rep"><option value="">Nooit</option>${Object.entries(S.REPEATS).map(([k, l]) => `<option value="${k}" ${repeat === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
         ${series ? `<div class="field"><span>Herhaal</span><span style="margin-left:auto;color:var(--label-2)">${S.REPEATS[series.rule]}</span></div>` : ''}
-        ${w === 'later' ? `<div class="field"><span class="muted" style="font-size:15px">Komt in je lijst “Later” in Agenda. Plan hem in wanneer je wilt.</span></div>` : ''}
+        ${w === 'later' ? `<div class="field"><span class="muted" style="font-size:calc(15 * var(--u))">Komt in je lijst “Later” in Agenda. Plan hem in wanneer je wilt.</span></div>` : ''}
       </div>
       <div class="form-label">Hoort bij</div>
       <div class="chips" style="margin-bottom:12px">${areaChips(it.area)}</div>
@@ -92,7 +92,7 @@ export function itemSheet({ item, date, kind, time } = {}) {
 function seriesChoice(title, one, all, danger, cb) {
   sheet({
     title, left: 'Annuleer',
-    body: `<p class="muted center" style="margin:0 8px 18px;font-size:15px">Dit is een herhalend item.</p>
+    body: `<p class="muted center" style="margin:0 8px 18px;font-size:calc(15 * var(--u))">Dit is een herhalend item.</p>
       <button class="pill-btn full tinted" data-one style="margin-bottom:10px;${danger ? '--c:var(--red)' : ''}">${esc(one)}</button>
       <button class="pill-btn full ${danger ? '' : 'blue'}" data-all style="${danger ? 'background:var(--red);color:#fff' : ''}">${esc(all)}</button>`,
     onMount(el, close) {
@@ -122,10 +122,10 @@ export function checkinSheet(onDone) {
   const render = el => {
     const p = ((data.sleep - 3) / 9) * 100;
     $('.body', el).innerHTML = `
-      <p class="muted" style="margin:0 4px 16px;font-size:15px">Even kort inchecken, dan weet je waar je vandaag op focust.</p>
+      <p class="muted" style="margin:0 4px 16px;font-size:calc(15 * var(--u))">Even kort inchecken, dan weet je waar je vandaag op focust.</p>
       <div class="form-label">Hoe lang heb je geslapen?</div>
       <div class="slider-wrap" style="margin-bottom:20px">
-        <div class="val">${String(data.sleep).replace('.', ',')}<small> uur</small> <span style="font-size:20px">${data.sleep < 6 ? '😵‍💫' : data.sleep < 7 ? '😌' : '😴'}</span></div>
+        <div class="val">${String(data.sleep).replace('.', ',')}<small> uur</small> <span style="font-size:calc(20 * var(--u))">${data.sleep < 6 ? '😵‍💫' : data.sleep < 7 ? '😌' : '😴'}</span></div>
         <input type="range" min="3" max="12" step="0.5" value="${data.sleep}" id="c-sleep" style="--p:${p}%;--c:var(--indigo)" aria-label="Uren slaap">
       </div>
       <div class="form-label">Hoeveel energie heb je?</div>
@@ -134,16 +134,16 @@ export function checkinSheet(onDone) {
       </div>
       <div class="form-label">Jouw top 3 voor vandaag</div>
       <div class="form-group" style="margin-bottom:10px">
-        ${data.top.map((t, i) => `<label class="field"><span class="num" style="width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;color:var(--orange);background:color-mix(in srgb,var(--orange) 14%,white)">${i + 1}</span>
+        ${data.top.map((t, i) => `<label class="field"><span class="num" style="width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:calc(13 * var(--u));font-weight:700;color:var(--orange);background:color-mix(in srgb,var(--orange) 14%,var(--mix))">${i + 1}</span>
           <input data-top="${i}" value="${esc(t.title)}" placeholder="${['Het belangrijkste', 'Daarna', 'En als laatste'][i]}" autocomplete="off" enterkeyhint="next"></label>`).join('')}
       </div>
-      ${sug.length ? `<div class="chips" style="margin:0 0 16px">${sug.map((s, i) => `<button class="chip" data-sug="${i}" style="font-size:14px;height:32px">+ ${esc(s.title.length > 26 ? s.title.slice(0, 25) + '…' : s.title)}</button>`).join('')}</div>` : ''}
+      ${sug.length ? `<div class="chips" style="margin:0 0 16px">${sug.map((s, i) => `<button class="chip" data-sug="${i}" style="font-size:calc(14 * var(--u));height:32px">+ ${esc(s.title.length > 26 ? s.title.slice(0, 25) + '…' : s.title)}</button>`).join('')}</div>` : ''}
       <button class="pill-btn blue full" data-save style="height:50px;margin-top:4px">Start mijn dag</button>`;
     const r = $('#c-sleep', el);
     r.oninput = () => {
       data.sleep = +r.value;
       r.style.setProperty('--p', ((data.sleep - 3) / 9) * 100 + '%');
-      $('.slider-wrap .val', el).innerHTML = `${String(data.sleep).replace('.', ',')}<small> uur</small> <span style="font-size:20px">${data.sleep < 6 ? '😵‍💫' : data.sleep < 7 ? '😌' : '😴'}</span>`;
+      $('.slider-wrap .val', el).innerHTML = `${String(data.sleep).replace('.', ',')}<small> uur</small> <span style="font-size:calc(20 * var(--u))">${data.sleep < 6 ? '😵‍💫' : data.sleep < 7 ? '😌' : '😴'}</span>`;
     };
     $$('[data-en]', el).forEach(b => b.onclick = () => { data.energy = +b.dataset.en; $$('[data-en]', el).forEach(x => x.classList.toggle('on', x === b)); });
     $$('[data-top]', el).forEach(inp => {
@@ -174,9 +174,9 @@ export function habitSheet(habit) {
   const h = habit ? { ...habit, days: [...habit.days] } : { title: '', emoji: '✨', days: [0, 1, 2, 3, 4, 5, 6] };
   const render = el => {
     $('.body', el).innerHTML = `
-      <div class="form-group"><label class="field"><span style="font-size:24px">${h.emoji}</span><input id="h-t" placeholder="Bijv. 10 min lezen" value="${esc(h.title)}" autocomplete="off"></label></div>
+      <div class="form-group"><label class="field"><span style="font-size:calc(24 * var(--u))">${h.emoji}</span><input id="h-t" placeholder="Bijv. 10 min lezen" value="${esc(h.title)}" autocomplete="off"></label></div>
       <div class="form-label">Icoon</div>
-      <div class="chips" style="margin-bottom:20px">${EMOJIS.map(e => `<button class="chip ${h.emoji === e ? 'on' : ''}" data-em="${e}" style="width:44px;height:44px;padding:0;justify-content:center;font-size:22px">${e}</button>`).join('')}</div>
+      <div class="chips" style="margin-bottom:20px">${EMOJIS.map(e => `<button class="chip ${h.emoji === e ? 'on' : ''}" data-em="${e}" style="width:44px;height:44px;padding:0;justify-content:center;font-size:calc(22 * var(--u))">${e}</button>`).join('')}</div>
       <div class="form-label">Op welke dagen?</div>
       <div class="chips" style="margin-bottom:24px">${['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'].map((l, i) => `<button class="chip ${h.days.includes(i) ? 'on' : ''}" data-day="${i}" style="width:42px;padding:0;justify-content:center;--c:var(--green)">${l}</button>`).join('')}</div>
       ${habit ? `<button class="pill-btn full tinted" style="--c:var(--red)" data-del>${icon.trash} Verwijder gewoonte</button>` : ''}`;
@@ -282,8 +282,8 @@ export function gymSheet(prevWorkout) {
         </div>`).join('')}
       <div class="form-label">Oefening toevoegen</div>
       <div class="chips" style="margin-bottom:20px">
-        ${EXERCISES.filter(n => !w.exercises.some(e => e.name === n)).map(n => `<button class="chip" data-addex="${esc(n)}" style="font-size:14px;height:34px">${esc(n)}</button>`).join('')}
-        <button class="chip" data-addex="" style="font-size:14px;height:34px;color:var(--blue)">+ Eigen</button>
+        ${EXERCISES.filter(n => !w.exercises.some(e => e.name === n)).map(n => `<button class="chip" data-addex="${esc(n)}" style="font-size:calc(14 * var(--u));height:34px">${esc(n)}</button>`).join('')}
+        <button class="chip" data-addex="" style="font-size:calc(14 * var(--u));height:34px;color:var(--blue)">+ Eigen</button>
       </div>`;
     $('#g-t', el).oninput = e => w.title = e.target.value;
     $('#g-m', el).oninput = e => w.min = +e.target.value || 0;
@@ -356,7 +356,7 @@ export function workoutDetail(w) {
        <div class="row static" style="--inset:16px"><div class="main">Tijd</div><div class="trail">${S.fmtMin(w.min)}</div></div>
        <div class="row static" style="--inset:16px"><div class="main">Tempo</div><div class="trail">${(() => { const p = w.min / w.km; return `${Math.floor(p)}:${String(Math.round((p % 1) * 60)).padStart(2, '0')} /km`; })()}</div></div>
        ${w.note ? `<div class="row static" style="--inset:16px"><div class="main">${esc(w.note)}</div></div>` : ''}</div>`
-    : w.exercises.map(e => `<div class="ex"><div style="font-weight:600">${esc(e.name)}</div>${e.sets.map((s, i) => `<div class="muted" style="font-size:15px;margin-top:4px">Set ${i + 1}: ${s.reps} x ${s.kg ? String(s.kg).replace('.', ',') + ' kg' : 'eigen gewicht'}</div>`).join('')}</div>`).join('');
+    : w.exercises.map(e => `<div class="ex"><div style="font-weight:600">${esc(e.name)}</div>${e.sets.map((s, i) => `<div class="muted" style="font-size:calc(15 * var(--u));margin-top:4px">Set ${i + 1}: ${s.reps} x ${s.kg ? String(s.kg).replace('.', ',') + ' kg' : 'eigen gewicht'}</div>`).join('')}</div>`).join('');
   sheet({
     title: `${w.title} · ${S.relDay(w.date)}`, left: 'Sluit',
     body: body + `<button class="pill-btn full tinted mt2" style="--c:var(--red)" data-del>${icon.trash} Verwijder training</button>`,

@@ -37,7 +37,7 @@ html { background: #EEF0F7; }
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-edge), 0 12px 36px rgba(31, 38, 90, .16);
 }
-.tab { position: relative; height: 52px; border-radius: 26px; color: #3C3C43; font-size: 10px; z-index: 0; }
+.tab { position: relative; height: 52px; border-radius: 26px; color: #3C3C43; font-size: calc(10 * var(--u)); z-index: 0; }
 .tab svg { width: 24px; height: 24px; }
 .tab::before {
   content: ""; position: absolute; inset: 0; border-radius: 26px; z-index: -1;
