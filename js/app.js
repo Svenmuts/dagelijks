@@ -5,7 +5,7 @@ import * as Agenda from './views/agenda.js';
 import * as Goals from './views/goals.js';
 import * as City from './views/city.js';
 import * as Profile from './views/profile.js';
-import { checkFocusFinished, openFocus } from './focus.js';
+import { checkFocusFinished, openFocus, markAwayOnStart } from './focus.js';
 import { reminderTick } from './notify.js';
 import { applyTheme, flyReward, cityBadge } from './ux.js';
 
@@ -85,6 +85,7 @@ if (!S.get().seen.firstDay) S.update(s => { s.seen.firstDay = S.today(); });
 navigator.storage?.persist?.().catch(() => { });
 S.topUpSeries();
 S.applyDecay();
+markAwayOnStart();
 checkFocusFinished();
 let start = 'today';
 try { start = new URLSearchParams(location.search).get('tab') || sessionStorage.getItem('tab') || 'today'; } catch { }

@@ -60,3 +60,13 @@ html.dark .cal-sticky { background: rgba(18, 18, 20, .97); }
 html.dark .toast { background: rgba(44, 44, 46, .96); }
 html.dark .cal-modes button.on { background: #636366; }
 html.dark .backup-nudge { background: rgba(10, 132, 255, .16); }
+html.dark .shop-seg button.on, html.dark .hb-seg button.on { background: #636366; }
+html.dark .soft-card { background: #1C1C1E; }
+html.dark .soft-card.rest { background: rgba(48, 209, 88, .14); }
+html.dark .soft-card.review { background: rgba(94, 92, 230, .18); }
+html.dark .soft-card.cleanup { background: rgba(255, 159, 10, .15); }
+html.dark .rv-grid div { background: #1C1C1E; box-shadow: none; }
+html.dark .ex-sug, html.dark .focus .bonus { color: #FFB340; background: rgba(255, 159, 10, .16); }
+html.dark .focus .build { background: rgba(94, 92, 230, .16); }
+html.dark .focus .sounds button { background: rgba(255, 255, 255, .08); }
+html.dark .cl-btns button { background: #2C2C2E; }

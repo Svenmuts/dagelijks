@@ -39,6 +39,7 @@ export function itemSheet({ item, date, kind, time } = {}) {
       <div class="form-label">Hoort bij</div>
       <div class="chips" style="margin-bottom:12px">${areaChips(it.area)}</div>
       ${it.area === 'study' ? `<div class="form-group"><label class="field"><span>Project</span><select id="f-subj"><option value="">Geen</option>${subjectOptions(it.subjectId)}</select></label></div>` : ''}
+      ${it.kind === 'task' ? `<div class="form-group"><div class="field"><span>Klein klusje <small class="muted">· max 15 min</small></span><button class="switch ${it.small ? 'on' : ''}" data-small aria-label="Klein klusje" style="margin-left:auto"></button></div></div>` : ''}
       <p class="foot-note" style="margin:0 4px 18px">Elke afgeronde taak laat je ${S.BUILDINGS[S.AREA_BUILDING[it.area]].name.toLowerCase()} groeien ${S.BUILDINGS[S.AREA_BUILDING[it.area]].emoji}</p>
       ${item ? `<button class="pill-btn full tinted" style="--c:var(--red)" data-del>${icon.trash} Verwijderen</button>` : ''}`;
     const ti = $('#f-title', el);
@@ -58,6 +59,7 @@ export function itemSheet({ item, date, kind, time } = {}) {
       if (k === 'pick') { const f = $('#f-date', el); f?.showPicker?.(); }
     });
     $$('[data-area]', el).forEach(b => b.onclick = () => { it.area = b.dataset.area; render(el); });
+    const sm = $('[data-small]', el); if (sm) sm.onclick = () => { it.small = !it.small; sm.classList.toggle('on', it.small); };
     const del = $('[data-del]', el);
     if (del) del.onclick = () => {
       if (!series) return confirmSheet(`${item.kind === 'event' ? 'Afspraak' : 'Taak'} verwijderen?`, `Weet je zeker dat je “${item.title}” wilt verwijderen?`, 'Verwijder', () => { S.deleteItem(item.id); closeRef(); toast('Verwijderd', '🗑️'); });
@@ -74,7 +76,7 @@ export function itemSheet({ item, date, kind, time } = {}) {
     onMount(el, close) { closeRef = close; render(el); if (!item) setTimeout(() => $('#f-title', el)?.focus(), 350); },
     onRight() {
       if (!it.title.trim()) return false;
-      const data = { kind: it.kind, title: it.title.trim(), date: it.date, time: it.date ? it.time : null, end: it.kind === 'event' && it.date ? it.end : null, area: it.area, subjectId: it.area === 'study' ? it.subjectId : null };
+      const data = { kind: it.kind, title: it.title.trim(), date: it.date, time: it.date ? it.time : null, end: it.kind === 'event' && it.date ? it.end : null, area: it.area, subjectId: it.area === 'study' ? it.subjectId : null, small: it.kind === 'task' && !!it.small };
       if (item && series) {
         seriesChoice('Herhaling wijzigen', 'Alleen deze', 'Deze en alle volgende', false, all => {
           if (all) S.editSeriesFrom(item.id, data); else S.editItem(item.id, data);
@@ -270,17 +272,23 @@ export function offSheet(off) {
 
 export function habitSheet(habit) {
   const h = habit ? { ...habit, days: [...habit.days] } : { title: '', emoji: '✨', days: [0, 1, 2, 3, 4, 5, 6] };
+  let mode = h.perWeek ? 'week' : 'days', pw = h.perWeek || 3;
   const render = el => {
     $('.body', el).innerHTML = `
       <div class="form-group"><label class="field"><span style="font-size:calc(24 * var(--u))">${h.emoji}</span><input id="h-t" placeholder="Bijv. 10 min lezen" value="${esc(h.title)}" autocomplete="off"></label></div>
       <div class="form-label">Icoon</div>
       <div class="chips" style="margin-bottom:20px">${EMOJIS.map(e => `<button class="chip ${h.emoji === e ? 'on' : ''}" data-em="${e}" style="width:44px;height:44px;padding:0;justify-content:center;font-size:calc(22 * var(--u))">${e}</button>`).join('')}</div>
-      <div class="form-label">Op welke dagen?</div>
-      <div class="chips" style="margin-bottom:24px">${['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'].map((l, i) => `<button class="chip ${h.days.includes(i) ? 'on' : ''}" data-day="${i}" style="width:42px;padding:0;justify-content:center;--c:var(--green)">${l}</button>`).join('')}</div>
+      <div class="form-label">Hoe vaak?</div>
+      <div class="seg hb-seg">${[['days', 'Vaste dagen'], ['week', 'Keer per week']].map(([k, l]) => `<button class="${mode === k ? 'on' : ''}" data-hmode="${k}">${l}</button>`).join('')}</div>
+      ${mode === 'days' ? `<div class="chips" style="margin-bottom:24px">${['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'].map((l, i) => `<button class="chip ${h.days.includes(i) ? 'on' : ''}" data-day="${i}" style="width:42px;padding:0;justify-content:center;--c:var(--green)">${l}</button>`).join('')}</div>`
+      : `<div class="chips" style="margin-bottom:10px">${[1, 2, 3, 4, 5, 6].map(n => `<button class="chip ${pw === n ? 'on' : ''}" data-pw="${n}" style="width:46px;padding:0;justify-content:center;--c:var(--green)">${n}×</button>`).join('')}</div>
+        <p class="foot-note" style="margin:0 4px 22px">Hij staat elke dag klaar tot je ${pw}× deze week hebt gehaald. Een dag overslaan mag.</p>`}
       ${habit ? `<button class="pill-btn full tinted" style="--c:var(--red)" data-del>${icon.trash} Verwijder gewoonte</button>` : ''}`;
     const t = $('#h-t', el); t.oninput = () => { h.title = t.value; $('[data-sheet=right]', el).disabled = !t.value.trim(); };
     $('[data-sheet=right]', el).disabled = !h.title.trim();
     $$('[data-em]', el).forEach(b => b.onclick = () => { h.emoji = b.dataset.em; render(el); });
+    $$('[data-hmode]', el).forEach(b => b.onclick = () => { mode = b.dataset.hmode; render(el); });
+    $$('[data-pw]', el).forEach(b => b.onclick = () => { pw = +b.dataset.pw; render(el); });
     $$('[data-day]', el).forEach(b => b.onclick = () => { const i = +b.dataset.day; h.days = h.days.includes(i) ? h.days.filter(x => x !== i) : [...h.days, i].sort(); render(el); });
     const del = $('[data-del]', el); if (del) del.onclick = () => confirmSheet('Gewoonte verwijderen?', `Weet je zeker dat je “${habit.title}” wilt verwijderen? Je reeks gaat dan verloren.`, 'Verwijder', () => { closeRef(); S.update(s => { s.habits = s.habits.filter(x => x.id !== habit.id); }); toast('Gewoonte verwijderd', '🗑️'); });
   };
@@ -289,8 +297,10 @@ export function habitSheet(habit) {
     title: habit ? 'Gewoonte' : 'Nieuwe gewoonte', right: 'Bewaar',
     onMount(el, close) { closeRef = close; render(el); },
     onRight() {
-      if (!h.title.trim() || !h.days.length) { toast('Kies minstens één dag', '📅'); return false; }
-      S.update(s => { if (habit) Object.assign(s.habits.find(x => x.id === habit.id), { title: h.title.trim(), emoji: h.emoji, days: h.days }); else s.habits.push({ id: S.uid(), title: h.title.trim(), emoji: h.emoji, days: h.days }); });
+      if (!h.title.trim()) return false;
+      if (mode === 'days' && !h.days.length) { toast('Kies minstens één dag', '📅'); return false; }
+      const data = { title: h.title.trim(), emoji: h.emoji, days: mode === 'week' ? [0, 1, 2, 3, 4, 5, 6] : h.days, perWeek: mode === 'week' ? pw : undefined };
+      S.update(s => { if (habit) { const x = s.habits.find(y => y.id === habit.id); Object.assign(x, data); if (!data.perWeek) delete x.perWeek; } else s.habits.push({ id: S.uid(), ...data }); });
     },
   });
 }
@@ -414,6 +424,16 @@ const setsTxt = sets => {
 };
 const blankSets = (n = 3, reps = 10) => Array.from({ length: n }, () => ({ reps, kg: null }));
 // sets voor een oefening: neem de gewichten van vorige keer over, anders het schema
+// voorstel om zwaarder te gaan: vorige keer alle sets met het doel-aantal gehaald
+function suggestKg(ex, prev) {
+  if (!prev || !prev.sets.length) return null;
+  const kg = Math.max(...prev.sets.map(x => x.kg || 0));
+  const tgt = ex.target || Math.max(...prev.sets.map(x => x.reps || 0));
+  if (!kg || !tgt || prev.sets.length < 2) return null;
+  if (!prev.sets.every(x => (x.reps || 0) >= tgt && (x.kg || 0) >= kg)) return null;
+  const next = Math.round((kg + (kg < 20 ? 1 : 2.5)) * 2) / 2;
+  return ex.sets.some(x => (x.kg || 0) >= next) ? null : next;
+}
 function setsFor(name, plan) {
   const prev = S.lastExercise(name);
   if (plan) return Array.from({ length: plan.sets }, (_, i) => ({ reps: plan.reps, kg: prev?.sets[Math.min(i, prev.sets.length - 1)]?.kg ?? null }));
@@ -424,7 +444,7 @@ export function gymSheet(opts = {}) {
   const st = S.get();
   const last = [...st.workouts].reverse().find(w => w.type === 'gym');
   const w = { title: 'Fitness', exercises: [], min: 60, routineId: null };
-  const useRoutine = r => { w.title = r.name; w.routineId = r.id; w.exercises = r.exercises.map(e => ({ name: e.name, sets: setsFor(e.name, e) })); };
+  const useRoutine = r => { w.title = r.name; w.routineId = r.id; w.exercises = r.exercises.map(e => ({ name: e.name, target: e.reps, sets: setsFor(e.name, e) })); };
   const fromLast = () => { w.title = last.title || 'Fitness'; w.exercises = last.exercises.map(e => ({ name: e.name, sets: e.sets.map(x => ({ ...x })) })); };
   if (opts.routine) useRoutine(opts.routine);
   const recs = S.records().lift;
@@ -445,10 +465,12 @@ export function gymSheet(opts = {}) {
       ${w.exercises.map((ex, ei) => {
         const prev = ex.name && S.lastExercise(ex.name);
         const pr = recs[ex.name];
+        const sug = suggestKg(ex, prev);
         return `
         <div class="ex">
           <div class="ex-h"><input data-exn="${ei}" value="${esc(ex.name)}" placeholder="Oefening"><button data-exdel="${ei}" aria-label="Verwijder oefening">${icon.trash}</button></div>
           ${prev || pr ? `<div class="ex-prev">${prev ? `<span>Vorige keer (${esc(S.relDay(prev.date).toLowerCase())}): ${esc(setsTxt(prev.sets))}</span>` : ''}${pr ? `<span class="pr">🏆 ${esc(kgTxt(pr.kg))} × ${pr.reps}</span>` : ''}</div>` : ''}
+          ${sug ? `<button class="ex-sug" data-sug="${ei}" data-sugkg="${sug}">💡 Vorige keer alles gehaald. Probeer ${esc(kgTxt(sug))}</button>` : ''}
           ${ex.sets.map((x, si) => {
             const beat = pr && x.kg && (x.kg > pr.kg || (x.kg === pr.kg && (x.reps || 0) > pr.reps));
             return `<div class="set-row ${beat ? 'beat' : ''}">
@@ -472,7 +494,8 @@ export function gymSheet(opts = {}) {
     $$('[data-routine]', el).forEach(b => b.onclick = () => { useRoutine(S.get().routines.find(r => r.id === b.dataset.routine)); render(el); });
     $$('[data-exn]', el).forEach(i => { i.oninput = () => w.exercises[+i.dataset.exn].name = i.value; i.onchange = () => render(el); });
     const num = (i, key) => { const [a, b] = i.dataset[key].split('.'); w.exercises[a].sets[b][key] = i.value === '' ? null : +i.value; };
-    $$('[data-reps]', el).forEach(i => { i.oninput = () => num(i, 'reps'); i.onchange = () => render(el); });
+    $$('[data-reps]', el).forEach(i => { i.oninput = () => num(i, 'reps'); i.onchange = () => { render(el); if (i.value) startRest(); }; });
+    $$('[data-sug]', el).forEach(b => b.onclick = () => { w.exercises[+b.dataset.sug].sets.forEach(x => x.kg = +b.dataset.sugkg); render(el); toast(`Op naar ${kgTxt(+b.dataset.sugkg)}!`, '💪'); });
     $$('[data-kg]', el).forEach(i => { i.oninput = () => num(i, 'kg'); i.onchange = () => render(el); });
     $$('[data-addset]', el).forEach(b => b.onclick = () => { const ex = w.exercises[+b.dataset.addset]; const ls = ex.sets[ex.sets.length - 1]; ex.sets.push(ls ? { ...ls } : { reps: 10, kg: null }); render(el); });
     $$('[data-setdel]', el).forEach(b => b.onclick = () => { const [a, c] = b.dataset.setdel.split('.'); w.exercises[a].sets.splice(c, 1); render(el); });
@@ -492,9 +515,31 @@ export function gymSheet(opts = {}) {
       toast(`Schema "${r.name}" bewaard`, '📋');
     };
   };
+  // rusttimer tussen sets (zoals Strong/Hevy)
+  let restEl = null, restEnd = 0, restT = null;
+  const REST = () => S.get().settings.restSec || 90;
+  const restTick = () => {
+    const left = Math.ceil((restEnd - Date.now()) / 1000);
+    if (left <= 0) {
+      clearInterval(restT); restT = null; navigator.vibrate?.([200, 100, 200]);
+      restEl.innerHTML = `<span class="rt">Rust voorbij · volgende set 💪</span>`; restEl.classList.add('end');
+      setTimeout(() => { if (!restT) restEl.classList.remove('show', 'end'); }, 3500);
+      return;
+    }
+    $('.rt b', restEl).textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  };
+  const startRest = (sec = REST()) => {
+    restEnd = Date.now() + sec * 1000; clearInterval(restT);
+    restEl.classList.remove('end');
+    restEl.innerHTML = `<span class="rt">⏱️ Rust <b></b></span><button data-rplus>+30</button><button data-rstop aria-label="Stop rusttimer">${icon.x}</button>`;
+    restEl.classList.add('show'); restTick(); restT = setInterval(restTick, 250);
+    $('[data-rplus]', restEl).onclick = () => { restEnd += 30000; restTick(); };
+    $('[data-rstop]', restEl).onclick = () => { clearInterval(restT); restT = null; restEl.classList.remove('show'); };
+  };
   sheet({
     title: 'Fitness loggen', right: 'Bewaar', full: true,
-    onMount(el) { render(el); },
+    onMount(el) { render(el); restEl = document.createElement('div'); restEl.className = 'rest-pill'; el.append(restEl); },
+    onClose() { clearInterval(restT); },
     onRight() {
       const exercises = w.exercises.filter(e => e.name.trim()).map(e => ({ name: e.name.trim(), sets: e.sets.filter(x => x.reps) }));
       if (!exercises.length) { toast('Voeg minstens één oefening toe', '🏋️'); return false; }

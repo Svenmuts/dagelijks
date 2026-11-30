@@ -108,6 +108,26 @@ const EVENTW = /\b(les|college|afspraak|meeting|werkcollege|tentamen|toets|repet
 const pad = n => String(n).padStart(2, '0');
 
 const x2 = (s, w) => s.replace(new RegExp(`(^|\\s)${w}(?=\\s|$)`, 'i'), ' ');
+// ---------- dag plannen: losse taken in de vrije gaten zetten ----------
+const tM = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+const tS = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+export function planDay(d = S.today()) {
+  const tasks = S.itemsOn(d).filter(i => i.kind === 'task' && !i.done && !i.time && !i.lesson);
+  const now = new Date();
+  let cur = d === S.today() ? Math.max(8 * 60, Math.ceil((now.getHours() * 60 + now.getMinutes() + 10) / 15) * 15) : 9 * 60;
+  const out = [];
+  const energy = S.get().checkins[d]?.energy || 3;
+  const order = [...tasks].sort((a, b) => energy <= 2 ? (b.small ? 1 : 0) - (a.small ? 1 : 0) : energy >= 4 ? (a.small ? 1 : 0) - (b.small ? 1 : 0) : 0);
+  for (const it of order) {
+    const dur = it.small ? 15 : 30;
+    while (cur + dur <= 22 * 60 && !S.isFree(d, cur, dur)) cur += 15;
+    if (cur + dur > 22 * 60) break;
+    out.push({ id: it.id, title: it.title, time: tS(cur), end: tS(cur + dur) });
+    cur += dur + 10; cur = Math.ceil(cur / 5) * 5;
+  }
+  return out;
+}
+
 // ---------- back-up ----------
 export async function doExport() {
   const json = S.exportJSON();

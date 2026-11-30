@@ -4,6 +4,7 @@ import { itemSheet, checkinSheet, habitSheet, deadlineSheet, blockSheet } from '
 import { openFocus } from '../focus.js';
 import { swipeWrap, bindSwipe, quickBar, bindQuick, toggleWithUndo, doExport, backupDue } from '../ux.js';
 import { showLater } from './agenda.js';
+import { planDaySheet, cleanupSheet, reviewSheet, reviewDue } from '../extras.js';
 
 const ENERGY = ['', '😴', '🥱', '🙂', '😊', '⚡'];
 // De ochtend-check-in kan alleen tot 11:00.
@@ -24,6 +25,7 @@ export function itemRow(it, opts = {}) {
     opts.showDate && it.date ? S.relDay(it.date) : '',
     isOver && !opts.showDate ? `Te laat · ${S.relDay(it.date)}` : '',
     it.room ? it.room : '',
+    it.small && !it.done ? '🌱 klein' : '',
     subj && !it.lesson ? subj.name : '',
     it.seriesId ? '🔁' : '',
   ].filter(Boolean).join(' · ');
@@ -93,15 +95,23 @@ export function render(root) {
   const events = items.filter(i => i.kind === 'event');
   const tasks = items.filter(i => i.kind === 'task');
   const late = S.overdue();
-  const openTasks = [...late, ...tasks.filter(t => !t.done)];
+  const energy = ci?.energy || 3;
+  const heavy = i => i.area === 'study' || i.area === 'work';
+  const rank = i => energy <= 2 ? (i.small ? 0 : 1) : energy >= 4 ? (i.small ? 1 : heavy(i) ? 0 : 0.5) : 0;
+  const openTasks = [...late, ...tasks.filter(t => !t.done)].map((t, n) => [t, n]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]);
+  const energyTip = openTasks.length > 1 && ci ? (energy <= 2 ? (openTasks.some(i => i.small) ? 'Weinig energie: begin met iets kleins 🌱' : 'Weinig energie: kies één ding en doe 5 minuten 🌱') : energy >= 4 && openTasks.some(heavy) ? 'Veel energie: pak eerst het zware werk 💪' : '') : '';
+  const unplanned = tasks.filter(i => !i.done && !i.time).length;
+  const rest = S.isRestDay(d);
+  const review = reviewDue();
   const doneTasks = tasks.filter(t => t.done);
   const habits = S.habitsOn(d);
-  const hDone = habits.filter(h => S.habitDone(d, h.id)).length;
+  const due = S.habitsDue(d);
+  const hDone = due.filter(h => S.habitDone(d, h.id)).length;
   const studied = S.studyMinutes(d, d);
-  const totalAll = ds.total + habits.length;
+  const totalAll = ds.total + due.length;
   const doneAll = ds.done + hDone;
   const pct = totalAll ? doneAll / totalAll : 0;
-  const nn = nowNext(d, [...late, ...tasks]);
+  const nn = nowNext(d, openTasks);
   const nm = new Date().getHours() * 60 + new Date().getMinutes();
   // afspraken die al voorbij zijn of al in Nu/Straks staan niet nog eens tonen
   const restEvents = events.filter(e => !nowNext.shown.includes(e.id) && !(e.time && endMin(e) <= nm));
@@ -133,12 +143,15 @@ export function render(root) {
       </section>`}
 
     ${nn}
+    ${rest ? `<section class="soft-card rest"><span class="e">😌</span><div class="main"><b>Rustdag</b><span>Je stad en je reeks staan vandaag op pauze. Doe wat goed voelt.</span></div></section>` : ''}
+    ${review ? `<button class="soft-card review" data-review><span class="e">📊</span><div class="main"><b>${S.dow(d) === 6 ? 'Je week in het kort' : 'Terugblik op vorige week'}</b><span>Kijk terug en zet volgende week klaar</span></div>${icon.chev}</button>` : ''}
+    ${late.length ? `<button class="soft-card cleanup" data-cleanup><span class="e">🧹</span><div class="main"><b>${late.length} ${late.length === 1 ? 'taak' : 'taken'} van eerder</b><span>Even opruimen: vandaag, later of weg</span></div>${icon.chev}</button>` : ''}
     ${countdown(d)}
 
-    <div class="section-title">Gewoontes ${ds.complete ? '<small>Dag voltooid 🎉</small>' : habits.length ? `<small>${hDone}/${habits.length}</small>` : ''}</div>
+    <div class="section-title">Gewoontes ${ds.complete ? '<small>Dag voltooid 🎉</small>' : due.length ? `<small>${hDone}/${due.length}</small>` : ''}</div>
     <div class="habits">
       ${habits.map(h => `<button class="habit ${S.habitDone(d, h.id) ? 'on' : ''} ${S.isRecent('h' + h.id) ? 'pop' : ''}" data-habit="${h.id}">
-        <span class="e">${h.emoji}</span><span class="n">${esc(h.title)}</span></button>`).join('')}
+        <span class="e">${h.emoji}</span><span class="n">${esc(h.title)}</span>${h.perWeek ? `<span class="pw">${S.habitWeekCount(h.id)}/${h.perWeek} deze week</span>` : ''}</button>`).join('')}
       <button class="habit add" data-newhabit><span class="e" style="background:none">${icon.plus}</span><span class="n">Nieuwe</span></button>
     </div>
 
@@ -152,7 +165,8 @@ export function render(root) {
       <div class="section-title">${nowNext.shown.length ? 'Verder vandaag' : 'Afspraken'}</div>
       <div class="list">${restEvents.map(e => itemRow(e)).join('')}</div>` : ''}
 
-    <div class="section-title">Taken <button class="link" data-add>Nieuw</button></div>
+    <div class="section-title">Taken <span class="links">${unplanned ? '<button class="link" data-planday>Plan mijn dag</button>' : ''}<button class="link" data-add>Nieuw</button></span></div>
+    ${energyTip ? `<p class="energy-tip">${energyTip}</p>` : ''}
     ${openTasks.length ? `<div class="list">${openTasks.map(t => itemRow(t)).join('')}</div>`
       : `<div class="list"><div class="empty"><span class="em">${doneTasks.length ? '✨' : '🌿'}</span>${doneTasks.length ? 'Alles van vandaag is af. Lekker bezig!' : 'Geen taken voor vandaag.<br>Typ hierboven of tik op + om iets toe te voegen.'}</div></div>`}
     ${doneTasks.length ? `
@@ -172,10 +186,13 @@ export function render(root) {
     if (tog) { e.stopPropagation(); toggleWithUndo(tog.dataset.toggle); return; }
     if (t.closest('[data-quick]')) return;
     if (t.closest('[data-add]')) return itemSheet({ date: d });
-    if (t.closest('[data-checkin]')) return checkinOpen() ? checkinSheet() : render(root);
+    if (t.closest('[data-checkin]')) return checkinOpen() ? checkinSheet(afterCheckin) : render(root);
     if (t.closest('[data-focus]')) return openFocus();
     const dlo = t.closest('[data-dlopen]');
     if (dlo) { const x = S.get().deadlines.find(y => y.id === dlo.dataset.dlopen); if (x) return S.blocksOf(x.id).length || S.diffDays(d, x.date) < 1 ? deadlineSheet(x) : blockSheet(x); }
+    if (t.closest('[data-planday]')) return planDaySheet();
+    if (t.closest('[data-cleanup]')) return cleanupSheet();
+    if (t.closest('[data-review]')) return reviewSheet();
     if (t.closest('[data-later]')) { showLater(); return document.querySelector('[data-tab=agenda]')?.click(); }
     if (t.closest('[data-backup]')) return doExport();
     if (t.closest('[data-backupx]')) return S.update(s => { s.seen.backupSnooze = d; });
@@ -197,10 +214,13 @@ export function render(root) {
   });
 }
 
+// na de check-in meteen oude taken opruimen (zoals de ochtendreview in Things)
+const afterCheckin = () => { if (S.overdue().length) setTimeout(cleanupSheet, 500); };
+
 export function maybeAutoCheckin() {
   const st = S.get(), d = S.today();
   if (checkinOpen() && !st.checkins[d] && st.seen.autoCheckin !== d) {
     S.update(s => { s.seen.autoCheckin = d; });
-    setTimeout(() => checkinSheet(), 450);
+    setTimeout(() => checkinSheet(afterCheckin), 450);
   }
 }

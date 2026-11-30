@@ -158,8 +158,8 @@ function habits() {
       return `<button class="row" data-habit="${h.id}" style="--inset:62px">
         <span style="font-size:calc(26 * var(--u));width:34px;text-align:center">${h.emoji}</span>
         <div class="main"><div class="title">${esc(h.title)}</div>
-        <div class="sub">${h.days.length === 7 ? 'Elke dag' : h.days.map(d => DAYS[d]).join(' ')}${sk ? ` · 🔥 ${sk}` : ''}</div>
-        <div style="display:flex;gap:4px;margin-top:6px">${last7.map(d => `<i style="width:16px;height:6px;border-radius:3px;background:${S.habitDone(d, h.id) ? 'var(--green)' : h.days.includes(S.dow(d)) ? 'var(--fill)' : 'transparent'}"></i>`).join('')}</div></div>
+        <div class="sub">${h.perWeek ? `${h.perWeek}× per week · ${S.habitWeekCount(h.id)}/${h.perWeek} gehaald${sk ? ` · 🔥 ${sk} ${sk === 1 ? 'week' : 'weken'}` : ''}` : `${h.days.length === 7 ? 'Elke dag' : h.days.map(d => DAYS[d]).join(' ')}${sk ? ` · 🔥 ${sk}` : ''}`}</div>
+        <div style="display:flex;gap:4px;margin-top:6px">${last7.map(d => `<i style="width:16px;height:6px;border-radius:3px;background:${S.habitDone(d, h.id) ? 'var(--green)' : h.perWeek || h.days.includes(S.dow(d)) ? 'var(--fill)' : 'transparent'}"></i>`).join('')}</div></div>
         ${icon.chev}</button>`;
     }).join('')}</div>` : `<div class="list"><div class="empty">Nog geen gewoontes.</div></div>`}
     <p class="foot-note">Afvinken doe je op Vandaag. Elke gewoonte geeft je kantoor een beetje groei.</p>`;

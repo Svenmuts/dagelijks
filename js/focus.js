@@ -2,6 +2,7 @@
 import * as S from './store.js';
 import { esc, toast, confetti, $, $$ } from './ui.js';
 import { notify } from './notify.js';
+import * as Snd from './sound.js';
 
 let el = null, tick = null, wakeLock = null;
 const PRESETS = [15, 25, 45, 60, 90];
@@ -49,7 +50,7 @@ function draw() {
       <div class="top"><button data-close>Sluit</button><span class="muted" style="font-size:calc(15 * var(--u))">Vandaag ${counter}</span></div>
       <div class="spacer" style="flex:.7"></div>
       ${dn.break ? `<div class="done-em">☕️</div><h2>Pauze voorbij</h2><div class="subj">Klaar voor de volgende ronde?</div>`
-        : `<div class="done-em">🎉</div><h2>Sessie klaar!</h2><div class="subj">${dn.minutes} min ${esc(dn.name)} · je stad groeit 🏙️</div>`}
+        : `<div class="done-em">🎉</div><h2>Sessie klaar!</h2><div class="subj">${dn.minutes} min ${esc(dn.name)} · je ${S.BUILDINGS[S.focusBuilding(local.subjectId)].name.toLowerCase()} groeit 🏙️</div>${dn.bonus ? '<div class="bonus">🪙 +1 bonus: ongestoord gebouwd</div>' : ''}`}
       <div class="sessions" aria-label="${ses.length} sessies vandaag">${ses.map((x, i) => `<i style="--c:${S.subject(x.subjectId)?.color || 'var(--indigo)'};animation-delay:${i * 60}ms"></i>`).join('')}</div>
       <div class="count">${ses.length === 1 ? 'Je eerste sessie van vandaag' : `${ses.length} sessies vandaag`}</div>
       <div class="spacer"></div>
@@ -78,17 +79,21 @@ function draw() {
       <div class="dial ${f.pausedLeft == null ? 'running' : ''}"><svg viewBox="0 0 300 300"><circle class="bg" cx="150" cy="150" r="${R}"/>
         <circle class="fg" cx="150" cy="150" r="${R}" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - ms / total)}" style="stroke:${f.break ? 'var(--green)' : subj?.color || 'var(--indigo)'}"/></svg>
         <div class="t"><b data-left>${mmss(ms)}</b><span>${f.pausedLeft != null ? 'tik op hervat' : 'nog te gaan'}</span></div></div>
+      ${f.break ? '' : buildHtml(f, ms / total)}
+      <div class="sounds">${Snd.SOUNDS.map(([k, e, l]) => `<button class="${(st.settings.focusSound || 'off') === k ? 'on' : ''}" data-snd="${k}" aria-label="${l}">${e}<small>${l}</small></button>`).join('')}</div>
       <div class="spacer"></div>
-      <p class="muted center" style="font-size:calc(13 * var(--u));margin:0 0 14px">Sluit je de app? De timer loopt gewoon door.</p>
       <div class="ctrl">
         <button class="pill-btn sec" data-stop>${f.break ? 'Sla over' : 'Stop'}</button>
         <button class="pill-btn start" data-pause>${f.pausedLeft != null ? 'Hervat' : f.break ? 'Wacht even' : 'Pauze'}</button>
       </div>`;
   }
 
+  const bp0 = $('[data-build]', el); if (bp0 && f) updateBuild(bp0, 1 - left(f) / (f.minutes * 60000));
   el.onclick = e => {
     const t = e.target, st = S.get();
     if (t.closest('[data-close]')) return close();
+    const snd = t.closest('[data-snd]');
+    if (snd) { S.update(s => { s.settings.focusSound = snd.dataset.snd; }); Snd.play(snd.dataset.snd); return draw(); }
     if (t.closest('[data-break]')) {
       const now = Date.now(); local.done = null;
       S.update(s => { s.focus = { break: true, subjectId: null, minutes: 5, startedAt: now, endsAt: now + 5 * 60000, pausedLeft: null }; });
@@ -112,6 +117,7 @@ function draw() {
       const f = st.focus;
       const done = (f.minutes * 60000 - left(f)) / 60000;
       S.update(s => { s.focus = null; });
+      Snd.stop();
       if (f.break) toast('Pauze gestopt', '☕️');
       else if (done >= 1) { S.addSession(f.subjectId, done); toast(`${S.fmtMin(done)} bij ${S.subject(f.subjectId)?.name || 'focus'} opgeteld`, '⏱️'); }
       else toast('Sessie gestopt', '⏹️');
@@ -124,7 +130,8 @@ function draw() {
 function startSession() {
   if (!local.subjectId) { toast('Voeg eerst een project toe bij Doelen', '📁'); return; }
   const now = Date.now();
-  S.update(s => { s.focus = { subjectId: local.subjectId, minutes: local.minutes, startedAt: now, endsAt: now + local.minutes * 60000, pausedLeft: null }; s.settings.focusMinutes = local.minutes; });
+  S.update(s => { s.focus = { subjectId: local.subjectId, minutes: local.minutes, startedAt: now, endsAt: now + local.minutes * 60000, pausedLeft: null, away: false }; s.settings.focusMinutes = local.minutes; });
+  Snd.play(S.get().settings.focusSound);
   requestWake();
   draw();
 }
@@ -135,6 +142,7 @@ function update() {
   if (!f) return;
   if (f.pausedLeft == null && Date.now() >= f.endsAt) return finish();
   const l = $('[data-left]', el); if (l) l.textContent = mmss(left(f));
+  const bp = $('[data-build]', el); if (bp && !f.break) updateBuild(bp, 1 - left(f) / (f.minutes * 60000));
   const fg = $('.fg', el);
   if (fg) { const C = 2 * Math.PI * 140; fg.setAttribute('stroke-dashoffset', C * (1 - left(f) / (f.minutes * 60000))); }
 }
@@ -147,19 +155,44 @@ export function checkFocusFinished() {
 function finish(silent) {
   const f = S.get().focus; if (!f) return;
   S.update(s => { s.focus = null; });
-  releaseWake();
+  releaseWake(); Snd.stop();
   if (f.break) {
     if (!silent) notify('Pauze voorbij ☕️', 'Klaar voor de volgende focussessie?');
     if (el) { local.done = { break: true }; draw(); } else toast('Pauze voorbij', '☕️');
     return;
   }
-  S.addSession(f.subjectId, f.minutes);
+  const bonus = !f.away && f.minutes >= 15;
+  S.addSession(f.subjectId, f.minutes, bonus);
   const name = S.subject(f.subjectId)?.name || 'focus';
   if (!silent) { confetti(); notify('Focussessie klaar 🎉', `${f.minutes} minuten ${name} gedaan. Neem even pauze.`); }
   local.subjectId = f.subjectId; local.minutes = f.minutes;
-  if (el) { local.done = { minutes: f.minutes, name }; draw(); }
+  if (el) { local.done = { minutes: f.minutes, name, bonus }; draw(); }
   else toast(`Klaar! ${f.minutes} min ${name}. Je stad groeit 🏙️`, '🎉');
 }
+
+// gebouw dat verdieping voor verdieping groeit tijdens je sessie
+const FLOORS = 8;
+function buildHtml(f, p) {
+  const b = S.BUILDINGS[S.focusBuilding(f.subjectId)];
+  return `<div class="build ${f.away ? 'away' : ''}" data-build>
+    <svg viewBox="0 0 60 92" aria-hidden="true">${Array.from({ length: FLOORS }, (_, i) => `<g class="fl" data-fl="${i}"><rect x="10" y="${82 - (i + 1) * 9}" width="40" height="8.2" rx="1.2"/>${[15, 24, 33, 42].map(x => `<rect class="w" x="${x}" y="${82 - (i + 1) * 9 + 2.4}" width="4" height="3.4" rx=".6"/>`).join('')}</g>`).join('')}
+      <rect x="4" y="82" width="52" height="3" rx="1.5" class="gr"/></svg>
+    <div class="bt"><b>${esc(b.name)} in aanbouw</b><span data-bp>${Math.round(p * 100)}%</span><small>${f.away ? 'Je was even weg uit de app. Geen bonusmunt deze keer.' : 'Blijf in de app voor een bonusmunt 🪙'}</small></div></div>`;
+}
+function updateBuild(el, p) {
+  const n = Math.floor(p * FLOORS + 0.0001);
+  el.querySelectorAll('.fl').forEach((g, i) => { g.classList.toggle('on', i < n); g.classList.toggle('cur', i === n); });
+  const t = el.querySelector('[data-bp]'); if (t) t.textContent = `${Math.round(p * 100)}%`;
+}
+// weg uit de app tijdens focus (langer dan 15 s) = geen bonus
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  const f = S.get().focus;
+  if (!f || f.break || f.pausedLeft != null) { hiddenAt = 0; return; }
+  if (document.hidden) hiddenAt = Date.now();
+  else if (hiddenAt && Date.now() - hiddenAt > 15000 && !f.away) { S.update(s => { if (s.focus) s.focus.away = true; }); if (el) draw(); }
+});
+export function markAwayOnStart() { const f = S.get().focus; if (f && !f.break && !f.away) S.update(s => { s.focus.away = true; }); }
 
 async function requestWake() { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { } }
 function releaseWake() { try { wakeLock?.release(); } catch { } wakeLock = null; }
