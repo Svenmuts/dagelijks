@@ -233,3 +233,6 @@ html.dark .rec { background: #1C1C1E; box-shadow: none; }
 .rt-row .main, .bl-list .bl .main { flex: 1 1 calc(110 * var(--u)); }
 .rt-row .title, .bl-list .bl .title { overflow-wrap: normal; word-break: normal; hyphens: auto; }
 .bl-list .bl input[type=time] { margin-left: auto; }
+/* snel toevoegen: geen lege extra regel onder de balk */
+.quick { row-gap: 0; margin-bottom: 12px; }
+.quick .qprev:empty { display: none; }
