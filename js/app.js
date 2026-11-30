@@ -40,6 +40,33 @@ function go(name, keepScroll = false) {
 }
 
 bar.innerHTML = '<span class="tab-ind" aria-hidden="true"></span>' + TABS.map(([k, l, ic]) => `<button class="tab" data-tab="${k}" aria-label="${l}">${ic}<span>${l}</span></button>`).join('');
+// schuiven over de tabbalk: indicator volgt je vinger, loslaten = naar die tab
+{
+  const ind = bar.querySelector('.tab-ind');
+  let drag = null, eatClick = false;
+  const tabAt = x => { const r = bar.getBoundingClientRect(), w = (r.width - 12) / TABS.length; return Math.max(0, Math.min(TABS.length - 1, Math.floor((x - r.left - 6) / w))); };
+  bar.addEventListener('pointerdown', e => { if (e.button > 0) return; drag = { x0: e.clientX, on: false, id: e.pointerId }; });
+  bar.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.on) { if (Math.abs(e.clientX - drag.x0) < 8) return; drag.on = true; bar.setPointerCapture?.(e.pointerId); bar.classList.add('dragging'); }
+    const r = bar.getBoundingClientRect(), w = (r.width - 12) / TABS.length;
+    const off = Math.max(0, Math.min(r.width - 12 - w, e.clientX - r.left - 6 - w / 2));
+    ind.style.transform = `translateX(${off}px)`;
+    const i = tabAt(e.clientX);
+    bar.querySelectorAll('.tab').forEach((b, j) => b.classList.toggle('hover', j === i));
+  });
+  const end = e => {
+    if (!drag) return; const d = drag; drag = null;
+    if (!d.on) return;
+    eatClick = true; setTimeout(() => eatClick = false, 50);
+    bar.classList.remove('dragging'); bar.querySelectorAll('.tab.hover').forEach(b => b.classList.remove('hover'));
+    const k = TABS[tabAt(e.clientX)][0];
+    if (k !== current) go(k); else ind.style.transform = `translateX(${TABS.findIndex(t => t[0] === current) * 100}%)`;
+  };
+  bar.addEventListener('pointerup', end);
+  bar.addEventListener('pointercancel', e => { if (drag?.on) { drag = null; bar.classList.remove('dragging'); ind.style.transform = `translateX(${TABS.findIndex(t => t[0] === current) * 100}%)`; } else drag = null; });
+  bar.addEventListener('click', e => { if (eatClick) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+}
 bar.addEventListener('click', e => {
   const b = e.target.closest('[data-tab]'); if (!b) return;
   if (b.dataset.tab === current) view.scrollTo({ top: 0, behavior: 'smooth' });
