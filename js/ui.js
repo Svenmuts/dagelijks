@@ -181,7 +181,8 @@ export function confirmSheet(title, text, yes, onYes) {
   sheet({
     title, left: 'Annuleer',
     body: `<p class="muted center" style="margin:8px 8px 20px;font-size:calc(15 * var(--u))">${esc(text)}</p>
-      <button class="pill-btn full" style="background:var(--red);color:#fff" data-yes>${esc(yes)}</button>`,
-    onMount(el, close) { el.querySelector('[data-yes]').onclick = () => { close(); onYes(); }; },
+      <button class="pill-btn full" style="background:var(--red);color:#fff" data-yes>${esc(yes)}</button>
+      <button class="pill-btn full confirm-no" data-no>Annuleer</button>`,
+    onMount(el, close) { el.querySelector('[data-yes]').onclick = () => { close(); onYes(); }; el.querySelector('[data-no]').onclick = () => close(); },
   });
 }

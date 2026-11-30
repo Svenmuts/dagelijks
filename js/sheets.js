@@ -59,7 +59,7 @@ export function itemSheet({ item, date, kind, time } = {}) {
     $$('[data-area]', el).forEach(b => b.onclick = () => { it.area = b.dataset.area; render(el); });
     const del = $('[data-del]', el);
     if (del) del.onclick = () => {
-      if (!series) { S.deleteItem(item.id); closeRef(); toast('Verwijderd', '🗑️'); return; }
+      if (!series) return confirmSheet(`${item.kind === 'event' ? 'Afspraak' : 'Taak'} verwijderen?`, `Weet je zeker dat je “${item.title}” wilt verwijderen?`, 'Verwijder', () => { S.deleteItem(item.id); closeRef(); toast('Verwijderd', '🗑️'); });
       seriesChoice('Herhaling verwijderen', 'Verwijder alleen deze', 'Verwijder deze en alle volgende', true, all => {
         if (all) S.endSeriesFrom(item.id); else S.deleteItem(item.id);
         closeRef(); toast('Verwijderd', '🗑️');
@@ -160,7 +160,7 @@ export function habitSheet(habit) {
     $('[data-sheet=right]', el).disabled = !h.title.trim();
     $$('[data-em]', el).forEach(b => b.onclick = () => { h.emoji = b.dataset.em; render(el); });
     $$('[data-day]', el).forEach(b => b.onclick = () => { const i = +b.dataset.day; h.days = h.days.includes(i) ? h.days.filter(x => x !== i) : [...h.days, i].sort(); render(el); });
-    const del = $('[data-del]', el); if (del) del.onclick = () => { closeRef(); S.update(s => { s.habits = s.habits.filter(x => x.id !== habit.id); }); };
+    const del = $('[data-del]', el); if (del) del.onclick = () => confirmSheet('Gewoonte verwijderen?', `Weet je zeker dat je “${habit.title}” wilt verwijderen? Je reeks gaat dan verloren.`, 'Verwijder', () => { closeRef(); S.update(s => { s.habits = s.habits.filter(x => x.id !== habit.id); }); toast('Gewoonte verwijderd', '🗑️'); });
   };
   let closeRef;
   sheet({
@@ -224,7 +224,7 @@ export function deadlineSheet(dl) {
       t.oninput = () => { d.title = t.value; btn.disabled = !t.value.trim(); };
       $('#d-s', el).onchange = e => d.subjectId = e.target.value;
       $('#d-d', el).onchange = e => d.date = e.target.value || d.date;
-      const del = $('[data-del]', el); if (del) del.onclick = () => { close(); S.update(s => { s.deadlines = s.deadlines.filter(x => x.id !== dl.id); s.items = s.items.filter(i => i.deadlineId !== dl.id || i.done); }); };
+      const del = $('[data-del]', el); if (del) del.onclick = () => confirmSheet('Deadline verwijderen?', `Weet je zeker dat je “${dl.title}” wilt verwijderen? Open studieblokjes verdwijnen ook.`, 'Verwijder', () => { close(); S.update(s => { s.deadlines = s.deadlines.filter(x => x.id !== dl.id); s.items = s.items.filter(i => i.deadlineId !== dl.id || i.done); }); toast('Deadline verwijderd', '🗑️'); });
       const pl = $('[data-plan]', el); if (pl) pl.onclick = () => { close(); setTimeout(() => blockSheet(S.get().deadlines.find(x => x.id === dl.id)), 300); };
       if (!dl) setTimeout(() => t.focus(), 350);
     },

@@ -1,6 +1,6 @@
 // UX-hulpjes: thema, ongedaan maken, vegen op rijen, snel toevoegen, beloning laten vliegen.
 import * as S from './store.js';
-import { esc, icon, toast } from './ui.js';
+import { esc, icon, toast, confirmSheet } from './ui.js';
 
 // ---------- thema (licht / donker / automatisch) ----------
 const mq = matchMedia('(prefers-color-scheme: dark)');
@@ -33,7 +33,7 @@ export const moveTomorrow = id => {
 };
 export const deleteWithUndo = id => {
   const it = S.get().items.find(i => i.id === id); if (!it) return;
-  withUndo('Verwijderd', '🗑️', () => S.deleteItem(id));
+  confirmSheet(`${it.kind === 'event' ? 'Afspraak' : 'Taak'} verwijderen?`, `Weet je zeker dat je “${it.title}” wilt verwijderen?`, 'Verwijder', () => withUndo('Verwijderd', '🗑️', () => S.deleteItem(id)));
 };
 
 // ---------- vegen op rijen ----------

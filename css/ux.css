@@ -236,3 +236,4 @@ html.dark .rec { background: #1C1C1E; box-shadow: none; }
 /* snel toevoegen: geen lege extra regel onder de balk */
 .quick { row-gap: 0; margin-bottom: 12px; }
 .quick .qprev:empty { display: none; }
+.confirm-no { margin-top: 10px; background: var(--fill) !important; color: var(--label) !important; }
