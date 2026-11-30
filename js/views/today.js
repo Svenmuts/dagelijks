@@ -26,15 +26,15 @@ export function itemRow(it, opts = {}) {
     isOver && !opts.showDate ? `Te laat · ${S.relDay(it.date)}` : '',
     it.room ? it.room : '',
     it.small && !it.done ? '🌱 klein' : '',
-    subj && !it.lesson ? subj.name : '',
+    subj && (!it.lesson || it.work) ? subj.name : '',
     it.seriesId ? '🔁' : '',
   ].filter(Boolean).join(' · ');
   let html;
   if (it.kind === 'event') {
     html = `<button class="row" data-edit="${it.id}" style="--inset:16px">
-      <span class="ev-bar" style="--c:${a.color}"></span>
+      <span class="ev-bar" style="--c:${it.work && subj ? subj.color : a.color}"></span>
       <div class="main"><div class="title">${esc(it.title)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>
-      <span class="tag" style="--c:${a.color}">${it.lesson ? 'Les' : 'Afspraak'}</span></button>`;
+      <span class="tag" style="--c:${it.work && subj ? subj.color : a.color}">${it.lesson ? (it.work ? 'Werk' : 'Les') : 'Afspraak'}</span></button>`;
   } else html = `<div class="row ${it.done ? 'done' : ''} ${isOver ? 'overdue' : ''} ${S.isRecent(it.id) ? 'pop' : ''}" data-edit="${it.id}" role="button" tabindex="0">
     <button data-toggle="${it.id}" aria-label="${it.done ? 'Markeer als open' : 'Afvinken'}">${checkbox(it.done, a.color)}</button>
     <div class="main"><div class="title">${esc(it.title)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>

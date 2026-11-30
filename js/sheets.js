@@ -95,7 +95,7 @@ export function itemSheet({ item, date, kind, time } = {}) {
 function seriesChoice(title, one, all, danger, cb) {
   sheet({
     title, left: 'Annuleer',
-    body: `<p class="muted center" style="margin:0 8px 18px;font-size:calc(15 * var(--u))">${title === 'Les wijzigen' ? 'Dit is een les uit je rooster.' : 'Dit is een herhalend item.'}</p>
+    body: `<p class="muted center" style="margin:0 8px 18px;font-size:calc(15 * var(--u))">${title === 'Les wijzigen' ? 'Dit is een les uit je rooster.' : title === 'Dienst wijzigen' ? 'Dit is een dienst uit je werkrooster.' : 'Dit is een herhalend item.'}</p>
       <button class="pill-btn full tinted" data-one style="margin-bottom:10px;${danger ? '--c:var(--red)' : ''}">${esc(one)}</button>
       <button class="pill-btn full ${danger ? '' : 'blue'}" data-all style="${danger ? 'background:var(--red);color:#fff' : ''}">${esc(all)}</button>`,
     onMount(el, close) {
@@ -153,6 +153,7 @@ const EMOJIS = ['💧', '🧘', '📖', '🦷', '🛏️', '🍎', '🚶', '💊
 const WEEKDAGEN = ['Maandag', 'Dinsdag', 'Woensdag', 'Donderdag', 'Vrijdag', 'Zaterdag', 'Zondag'];
 function lessonDaySheet(it) {
   const les = S.get().timetable.find(l => l.id === it.lessonId);
+  const W = it.work ? { een: 'dienst', De: 'Dienst', plek: 'Locatie', ph: 'Bijv. magazijn', icon: '💼' } : { een: 'les', De: 'Les', plek: 'Lokaal', ph: 'Bijv. B1.12', icon: '📚' };
   const f = { start: it.time, end: it.end, room: it.room || '' };
   let closeRef;
   sheet({
@@ -162,10 +163,10 @@ function lessonDaySheet(it) {
       <div class="form-group">
         <label class="field"><span>Begin</span><input type="time" id="ld-s" value="${f.start}" step="300"></label>
         <label class="field"><span>Einde</span><input type="time" id="ld-e" value="${f.end}" step="300"></label>
-        <label class="field"><span>Lokaal</span><input id="ld-r" value="${esc(f.room)}" placeholder="Bijv. B1.12" style="text-align:right" autocomplete="off"></label>
+        <label class="field"><span>${W.plek}</span><input id="ld-r" value="${esc(f.room)}" placeholder="${W.ph}" style="text-align:right" autocomplete="off"></label>
       </div>
-      ${it.cancelled ? '' : `<button class="pill-btn full tinted" style="--c:var(--red);margin-bottom:10px" data-skip>Deze les valt uit</button>`}
-      ${it.cancelled ? `<button class="pill-btn full tinted" style="--c:var(--green);margin-bottom:10px" data-skip>Les gaat toch door</button>` : ''}
+      ${it.cancelled ? '' : `<button class="pill-btn full tinted" style="--c:var(--red);margin-bottom:10px" data-skip>Deze ${W.een} valt uit</button>`}
+      ${it.cancelled ? `<button class="pill-btn full tinted" style="--c:var(--green);margin-bottom:10px" data-skip>${W.De} gaat toch door</button>` : ''}
       ${it.changed ? `<button class="pill-btn full tinted" style="--c:var(--label-2);margin-bottom:10px" data-reset>Terug naar rooster (${les ? `${les.start}–${les.end}${les.room ? ', ' + esc(les.room) : ''}` : ''})</button>` : ''}`,
     onMount(el, close) {
       closeRef = close;
@@ -179,7 +180,7 @@ function lessonDaySheet(it) {
       $('#ld-e', el).onchange = e => { f.end = e.target.value; chk(); };
       $('#ld-r', el).oninput = e => f.room = e.target.value;
       chk();
-      $('[data-skip]', el).onclick = () => { close(); S.toggleLessonSkip(it.date, it.lessonId); toast(it.cancelled ? 'Les staat weer in je agenda' : 'Les valt uit', it.cancelled ? '📚' : '🎉'); };
+      $('[data-skip]', el).onclick = () => { close(); S.toggleLessonSkip(it.date, it.lessonId); toast(it.cancelled ? `${W.De} staat weer in je agenda` : `${W.De} valt uit`, it.cancelled ? W.icon : '🎉'); };
       const rs = $('[data-reset]', el); if (rs) rs.onclick = () => { close(); S.setLessonOverride(it.date, it.lessonId, null); toast('Terug naar je rooster', '↩️'); };
     },
     onRight() {
@@ -187,39 +188,44 @@ function lessonDaySheet(it) {
       const patch = { start: f.start, end: f.end, room: f.room.trim() };
       if (patch.start === it.time && patch.end === it.end && patch.room === (it.room || '')) return;
       // vraag: alleen deze les of het hele rooster?
-      setTimeout(() => seriesChoice('Les wijzigen', `Alleen ${S.relDay(it.date).toLowerCase()}`, 'Elke week (rooster aanpassen)', false, all => {
+      setTimeout(() => seriesChoice(`${W.De} wijzigen`, `Alleen ${S.relDay(it.date).toLowerCase()}`, 'Elke week (rooster aanpassen)', false, all => {
         if (all && les) {
           S.update(s => { Object.assign(s.timetable.find(l => l.id === les.id), { start: patch.start, end: patch.end, room: patch.room }); });
           S.setLessonOverride(it.date, it.lessonId, null);
-          toast('Rooster aangepast', '📚');
+          toast('Rooster aangepast', W.icon);
         } else { S.setLessonOverride(it.date, it.lessonId, patch); toast(`Alleen ${S.relDay(it.date).toLowerCase()} aangepast`, '✏️'); }
       }), 320);
     },
   });
 }
-export function lessonSheet(les, day = 0) {
-  const l = les ? { ...les } : { title: '', room: '', day, start: '08:30', end: '10:00' };
+export function lessonSheet(les, day = 0, cat = 'school') {
+  const work = (les?.cat || cat) === 'work';
+  const subs = S.get().subjects;
+  const l = les ? { ...les } : { title: work ? 'Werken' : '', room: '', day, start: work ? '09:00' : '08:30', end: work ? '17:00' : '10:00', ...(work ? { cat: 'work', subjectId: subs.some(x => x.id === 'werk') ? 'werk' : subs[0]?.id || null } : {}) };
+  const W = work ? { een: 'dienst', De: 'Dienst', icon: '💼' } : { een: 'les', De: 'Les', icon: '📚' };
   let closeRef;
   sheet({
-    title: les ? 'Les' : 'Nieuwe les', right: 'Bewaar',
+    title: les ? W.De : `Nieuwe ${W.een}`, right: 'Bewaar',
     body: `
       <div class="form-group">
-        <label class="field"><input id="l-t" value="${esc(l.title)}" placeholder="Vak, bijv. Geluid" autocomplete="off"></label>
-        <label class="field"><input id="l-r" value="${esc(l.room)}" placeholder="Lokaal (optioneel)" autocomplete="off"></label>
+        <label class="field"><input id="l-t" value="${esc(l.title)}" placeholder="${work ? 'Wat, bijv. Werken of Opbouw' : 'Vak, bijv. Geluid'}" autocomplete="off"></label>
+        <label class="field"><input id="l-r" value="${esc(l.room)}" placeholder="${work ? 'Locatie (optioneel)' : 'Lokaal (optioneel)'}" autocomplete="off"></label>
+        ${work ? `<label class="field"><span>Project</span><select id="l-p"><option value="">Geen</option>${subs.map(x => `<option value="${x.id}" ${x.id === l.subjectId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>` : ''}
       </div>
       <div class="form-group">
         <label class="field"><span>Dag</span><select id="l-d">${WEEKDAGEN.map((n, i) => `<option value="${i}" ${i === l.day ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label class="field"><span>Begin</span><input type="time" id="l-s" value="${l.start}" step="300"></label>
         <label class="field"><span>Einde</span><input type="time" id="l-e" value="${l.end}" step="300"></label>
       </div>
-      <p class="foot-note">Deze les staat vanaf nu elke week in je agenda, behalve in vrije periodes.</p>
-      ${les ? `<button class="pill-btn full tinted mt" style="--c:var(--red)" data-del>${icon.trash} Verwijder les</button>` : ''}`,
+      <p class="foot-note">Deze ${W.een} staat vanaf nu elke week in je agenda, behalve in vrije periodes.</p>
+      ${les ? `<button class="pill-btn full tinted mt" style="--c:var(--red)" data-del>${icon.trash} Verwijder ${W.een}</button>` : ''}`,
     onMount(el, close) {
       closeRef = close;
       const btn = $('[data-sheet=right]', el);
       const chk = () => btn.disabled = !l.title.trim() || !l.start || !l.end || l.end <= l.start;
       $('#l-t', el).oninput = e => { l.title = e.target.value; chk(); };
       $('#l-r', el).oninput = e => l.room = e.target.value;
+      const lp = $('#l-p', el); if (lp) lp.onchange = e => l.subjectId = e.target.value || null;
       $('#l-d', el).onchange = e => l.day = +e.target.value;
       $('#l-s', el).onchange = e => {
         const old = l.start; l.start = e.target.value;
@@ -228,42 +234,43 @@ export function lessonSheet(les, day = 0) {
       };
       $('#l-e', el).onchange = e => { l.end = e.target.value; chk(); };
       chk();
-      const del = $('[data-del]', el); if (del) del.onclick = () => confirmSheet('Les verwijderen?', `Weet je zeker dat je “${les.title}” op ${WEEKDAGEN[les.day].toLowerCase()} uit je rooster wilt halen?`, 'Verwijder', () => { closeRef(); S.update(s => { s.timetable = s.timetable.filter(x => x.id !== les.id); }); toast('Les verwijderd', '🗑️'); });
+      const del = $('[data-del]', el); if (del) del.onclick = () => confirmSheet(`${W.De} verwijderen?`, `Weet je zeker dat je “${les.title}” op ${WEEKDAGEN[les.day].toLowerCase()} uit je rooster wilt halen?`, 'Verwijder', () => { closeRef(); S.update(s => { s.timetable = s.timetable.filter(x => x.id !== les.id); }); toast(`${W.De} verwijderd`, '🗑️'); });
       if (!les) setTimeout(() => $('#l-t', el).focus(), 350);
     },
     onRight() {
       if (!l.title.trim() || l.end <= l.start) return false;
-      const data = { title: l.title.trim(), room: l.room.trim(), day: l.day, start: l.start, end: l.end };
+      const data = { title: l.title.trim(), room: l.room.trim(), day: l.day, start: l.start, end: l.end, ...(work ? { cat: 'work', subjectId: l.subjectId || null } : {}) };
       S.update(s => { if (les) Object.assign(s.timetable.find(x => x.id === les.id), data); else s.timetable.push({ id: S.uid(), ...data }); });
-      toast(les ? 'Les bijgewerkt' : 'Les toegevoegd aan je rooster', '📚');
+      toast(les ? `${W.De} bijgewerkt` : `${W.De} toegevoegd aan je rooster`, W.icon);
     },
   });
 }
 const toM = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 const fromM = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-export function offSheet(off) {
-  const o = off ? { ...off } : { name: '', from: S.today(), to: S.addDays(S.today(), 6) };
+export function offSheet(off, cat = 'school') {
+  const o = off ? { ...off } : { name: '', from: S.today(), to: S.addDays(S.today(), 6), cat };
+  const work = (o.cat || 'school') === 'work';
   let closeRef;
   sheet({
     title: off ? 'Vrije periode' : 'Vakantie of vrije dag', right: 'Bewaar',
     body: `
       <div class="form-group">
-        <label class="field"><input id="o-n" value="${esc(o.name)}" placeholder="Naam, bijv. Kerstvakantie" autocomplete="off"></label>
+        <label class="field"><input id="o-n" value="${esc(o.name)}" placeholder="${work ? 'Naam, bijv. Vakantie of vrij' : 'Naam, bijv. Kerstvakantie'}" autocomplete="off"></label>
         <label class="field"><span>Van</span><input type="date" id="o-f" value="${o.from}"></label>
         <label class="field"><span>Tot en met</span><input type="date" id="o-t" value="${o.to}"></label>
       </div>
-      <p class="foot-note">In deze periode staan er geen lessen in je agenda.</p>
+      <p class="foot-note">In deze periode staan er geen ${work ? 'werkdiensten' : 'lessen'} in je agenda.</p>
       ${off ? `<button class="pill-btn full tinted mt" style="--c:var(--red)" data-del>${icon.trash} Verwijder</button>` : ''}`,
     onMount(el, close) {
       closeRef = close;
       $('#o-n', el).oninput = e => o.name = e.target.value;
       $('#o-f', el).onchange = e => { o.from = e.target.value || o.from; if (o.to < o.from) { o.to = o.from; $('#o-t', el).value = o.to; } };
       $('#o-t', el).onchange = e => { o.to = e.target.value || o.to; };
-      const del = $('[data-del]', el); if (del) del.onclick = () => confirmSheet('Vrije periode verwijderen?', `Weet je zeker dat je “${off.name || 'deze periode'}” wilt verwijderen? Je lessen staan dan weer in de agenda.`, 'Verwijder', () => { closeRef(); S.update(s => { s.ttOff = s.ttOff.filter(x => x.id !== off.id); }); });
+      const del = $('[data-del]', el); if (del) del.onclick = () => confirmSheet('Vrije periode verwijderen?', `Weet je zeker dat je “${off.name || 'deze periode'}” wilt verwijderen? Je ${work ? 'diensten' : 'lessen'} staan dan weer in de agenda.`, 'Verwijder', () => { closeRef(); S.update(s => { s.ttOff = s.ttOff.filter(x => x.id !== off.id); }); });
     },
     onRight() {
       if (o.to < o.from) { toast('De einddatum ligt voor de begindatum', '⚠️'); return false; }
-      const data = { name: o.name.trim() || 'Vrij', from: o.from, to: o.to };
+      const data = { name: o.name.trim() || 'Vrij', from: o.from, to: o.to, cat: o.cat || 'school' };
       S.update(s => { if (off) Object.assign(s.ttOff.find(x => x.id === off.id), data); else s.ttOff.push({ id: S.uid(), ...data }); });
       toast(off ? 'Bijgewerkt' : 'Vrije periode toegevoegd', '🌴');
     },

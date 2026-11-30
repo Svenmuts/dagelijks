@@ -75,11 +75,17 @@ export const DECOR_SLOTS = 16;
 export const DEFAULT_PROJECTS = [
   { id: 'school', name: 'School', color: '#5856D6' },
   { id: 'mls', name: 'Mutsaerslichtshows', color: '#FF9500' },
+  { id: 'werk', name: 'Werk', color: '#34C759' },
   { id: 'algemeen', name: 'Algemeen', color: '#30B0C7' },
 ];
 // v1 had losse vakken; die gaan nu allemaal op in "School"
 function migrate(s) {
-  if ((s.v || 1) >= 2) return false;
+  if ((s.v || 1) >= 2) {
+    if (s.v >= 3) return false;
+    // v3: eigen project "Werk" voor zijn baan (naast Mutsaerslichtshows)
+    if (!s.subjects.some(x => x.id === 'werk')) s.subjects.splice(Math.min(2, s.subjects.length), 0, { id: 'werk', name: 'Werk', color: '#34C759' });
+    s.v = 3; return true;
+  }
   const OLD = ['geluid', 'licht', 'podium', 'video'];
   const map = id => OLD.includes(id) ? 'school' : id;
   s.subjects = [...DEFAULT_PROJECTS.map(p => ({ ...p })), ...(s.subjects || []).filter(x => !OLD.includes(x.id) && !DEFAULT_PROJECTS.some(p => p.id === x.id))];
@@ -88,13 +94,13 @@ function migrate(s) {
   (s.items || []).forEach(x => { if (x.subjectId) x.subjectId = map(x.subjectId); });
   (s.series || []).forEach(x => { if (x.tpl?.subjectId) x.tpl.subjectId = map(x.tpl.subjectId); });
   if (s.focus?.subjectId) s.focus.subjectId = map(s.focus.subjectId);
-  s.v = 2;
+  s.v = 3;
   return true;
 }
 const fresh = () => {
   const t = today();
   return {
-    v: 2,
+    v: 3,
     created: t,
     settings: { name: 'Sven', notifications: false, focusMinutes: 25, theme: 'auto' },
     items: [],        // {id,title,kind:'task'|'event',date,time,end,area,done,doneAt,top,subjectId,seriesId}
@@ -258,17 +264,18 @@ export function toggleItem(id) {
 }
 // ---------- schoolrooster ----------
 // Lessen worden niet opgeslagen als items, maar elke dag uit het rooster afgeleid.
-export const isOffDay = d => state.ttOff.find(o => d >= o.from && d <= o.to) || null;
+// cat: 'school' (lessen) of 'work' (werkdiensten); zonder cat = allebei
+export const isOffDay = (d, cat) => state.ttOff.find(o => d >= o.from && d <= o.to && (!cat || (o.cat || 'school') === cat)) || null;
 export function lessonsOn(d, withCancelled = false) {
-  if (!state.timetable.length || isOffDay(d)) return [];
+  if (!state.timetable.length) return [];
   const w = dow(d), skip = state.ttSkip[d] || [];
   const sid = state.subjects.some(s => s.id === 'school') ? 'school' : null;
   const ov = state.ttEdit[d] || {};
-  return state.timetable.filter(l => l.day === w).map(l => {
-    const o = ov[l.id] || {};
+  return state.timetable.filter(l => l.day === w && !isOffDay(d, l.cat || 'school')).map(l => {
+    const o = ov[l.id] || {}, work = l.cat === 'work';
     return {
-      id: `L:${l.id}:${d}`, lessonId: l.id, lesson: true, kind: 'event', title: l.title, room: o.room ?? l.room ?? '',
-      date: d, time: o.start || l.start, end: o.end || l.end, area: 'study', subjectId: sid, done: false, top: false,
+      id: `L:${l.id}:${d}`, lessonId: l.id, lesson: true, work, kind: 'event', title: l.title, room: o.room ?? l.room ?? '',
+      date: d, time: o.start || l.start, end: o.end || l.end, area: 'study', subjectId: work ? (subject(l.subjectId) ? l.subjectId : null) : sid, done: false, top: false,
       cancelled: skip.includes(l.id), changed: !!ov[l.id],
     };
   }).filter(x => withCancelled || !x.cancelled);

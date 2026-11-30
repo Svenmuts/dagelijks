@@ -54,7 +54,7 @@ function study() {
       const m = S.studyMinutes(days[0], days[6], s.id);
       const all = S.studyMinutes('0000', '9999', s.id);
       return `<button class="row" data-subj="${s.id}">
-        <span class="ic" style="--c:${s.color}">${s.id === 'mls' ? icon.sparkle : s.id === 'algemeen' ? icon.target : icon.book}</span>
+        <span class="ic" style="--c:${s.color}">${s.id === 'mls' ? icon.sparkle : s.id === 'werk' ? icon.cal : s.id === 'algemeen' ? icon.target : icon.book}</span>
         <div class="main"><div class="title">${esc(s.name)}</div><div class="sub">${m ? S.fmtMin(m) + ' deze week' : 'Deze week nog niet'} · ${S.hours1(all)} uur totaal</div></div>
         ${icon.chev}</button>`;
     }).join('') || '<div class="empty">Nog geen projecten.</div>'}</div>`;
@@ -121,30 +121,33 @@ function recordsHtml() {
 const DAGNAMEN = ['Maandag', 'Dinsdag', 'Woensdag', 'Donderdag', 'Vrijdag', 'Zaterdag', 'Zondag'];
 function rooster() {
   const st = S.get(), t = S.today();
-  const tt = st.timetable;
-  const days = [0, 1, 2, 3, 4, 5, 6].filter(d => d < 5 || tt.some(l => l.day === d));
-  const color = S.subject('school')?.color || 'var(--indigo)';
-  const offs = [...st.ttOff].filter(o => o.to >= t).sort((a, b) => a.from.localeCompare(b.from));
-  const nowOff = S.isOffDay(t);
+  const cat = ui.rcat || 'school', work = cat === 'work';
+  const tt = st.timetable.filter(l => (l.cat || 'school') === cat);
+  const days = [0, 1, 2, 3, 4, 5, 6].filter(d => d < 5 || tt.some(l => l.day === d) || work);
+  const colorOf = l => (work ? S.subject(l.subjectId)?.color : S.subject('school')?.color) || 'var(--indigo)';
+  const offs = st.ttOff.filter(o => (o.cat || 'school') === cat && o.to >= t).sort((a, b) => a.from.localeCompare(b.from));
+  const nowOff = S.isOffDay(t, cat);
   const mins = tt.reduce((a, l) => { const [h1, m1] = l.start.split(':').map(Number), [h2, m2] = l.end.split(':').map(Number); return a + (h2 * 60 + m2 - h1 * 60 - m1); }, 0);
+  const een = work ? 'dienst' : 'les', veel = work ? 'diensten' : 'lessen';
   return `
-    ${tt.length ? `<p class="foot-note" style="margin:2px 4px 6px">${tt.length} ${tt.length === 1 ? 'les' : 'lessen'} per week · ${S.hours1(mins)} uur. Je rooster staat elke week vanzelf in je agenda.${nowOff ? ` Nu vrij: ${esc(nowOff.name)} 🌴` : ''}</p>`
-      : `<div class="list mt"><div class="empty"><span class="em">🗓️</span>Zet je lessen hier één keer neer. Daarna staan ze elke week vanzelf in je agenda en op Vandaag.</div></div>`}
+    <div class="seg hb-seg rooster-seg">${[['school', '📚 School'], ['work', '💼 Werk']].map(([k, l]) => `<button class="${cat === k ? 'on' : ''}" data-rcat="${k}">${l}</button>`).join('')}</div>
+    ${tt.length ? `<p class="foot-note" style="margin:2px 4px 6px">${tt.length} ${tt.length === 1 ? een : veel} per week · ${S.hours1(mins)} uur. Je rooster staat elke week vanzelf in je agenda.${nowOff ? ` Nu vrij: ${esc(nowOff.name)} 🌴` : ''}</p>`
+      : `<div class="list mt"><div class="empty"><span class="em">${work ? '💼' : '🗓️'}</span>${work ? 'Zet je vaste werktijden hier één keer neer. Daarna staan ze elke week vanzelf in je agenda en op Vandaag.' : 'Zet je lessen hier één keer neer. Daarna staan ze elke week vanzelf in je agenda en op Vandaag.'}</div></div>`}
     ${days.map(d => {
       const ls = tt.filter(l => l.day === d).sort((a, b) => a.start.localeCompare(b.start));
-      return `<div class="section-title">${DAGNAMEN[d]} <button class="link" data-newles="${d}">+ Les</button></div>
+      return `<div class="section-title">${DAGNAMEN[d]} <button class="link" data-newles="${d}">+ ${work ? 'Dienst' : 'Les'}</button></div>
         ${ls.length ? `<div class="list">${ls.map(l => `
           <button class="row les-row" data-les="${l.id}" style="--inset:16px">
             <span class="les-time">${l.start}<small>${l.end}</small></span>
-            <span class="ev-bar" style="--c:${color}"></span>
-            <div class="main"><div class="title">${esc(l.title)}</div>${l.room ? `<div class="sub">${esc(l.room)}</div>` : ''}</div>${icon.chev}</button>`).join('')}</div>`
-          : `<div class="list"><button class="row empty-row" data-newles="${d}" style="--inset:16px"><div class="main muted">Geen lessen</div></button></div>`}`;
+            <span class="ev-bar" style="--c:${colorOf(l)}"></span>
+            <div class="main"><div class="title">${esc(l.title)}</div>${l.room || (work && S.subject(l.subjectId)) ? `<div class="sub">${esc([l.room, work ? S.subject(l.subjectId)?.name : ''].filter(Boolean).join(' · '))}</div>` : ''}</div>${icon.chev}</button>`).join('')}</div>`
+          : `<div class="list"><button class="row empty-row" data-newles="${d}" style="--inset:16px"><div class="main muted">${work ? 'Vrij' : 'Geen lessen'}</div></button></div>`}`;
     }).join('')}
-    <div class="section-title">Vakanties & vrije dagen <button class="link" data-newoff>Nieuw</button></div>
+    <div class="section-title">${work ? 'Vrij & vakantie' : 'Vakanties & vrije dagen'} <button class="link" data-newoff>Nieuw</button></div>
     ${offs.length ? `<div class="list">${offs.map(o => `
       <button class="row" data-off="${o.id}" style="--inset:16px"><span class="ic" style="--c:var(--green)">🌴</span>
         <div class="main"><div class="title">${esc(o.name)}</div><div class="sub">${esc(S.shortDate(o.from))}${o.to !== o.from ? ` t/m ${esc(S.shortDate(o.to))}` : ''}</div></div>${icon.chev}</button>`).join('')}</div>`
-      : `<div class="list"><div class="empty">Geen vakanties gepland. Een losse les die uitvalt zet je uit door erop te tikken in je agenda.</div></div>`}`;
+      : `<div class="list"><div class="empty">${work ? 'Geen vrije periodes. Een losse dienst die niet doorgaat zet je uit door erop te tikken in je agenda.' : 'Geen vakanties gepland. Een losse les die uitvalt zet je uit door erop te tikken in je agenda.'}</div></div>`}`;
 }
 
 function habits() {
@@ -175,9 +178,10 @@ export function render(root) {
     const t = e.target, st = S.get();
     const seg = t.closest('[data-segval]'); if (seg) { ui.tab = seg.dataset.segval; return render(root); }
     if (t.closest('[data-focus]')) return openFocus();
-    const nl = t.closest('[data-newles]'); if (nl) return lessonSheet(null, +nl.dataset.newles);
+    const rc = t.closest('[data-rcat]'); if (rc) { ui.rcat = rc.dataset.rcat; return render(root); }
+    const nl = t.closest('[data-newles]'); if (nl) return lessonSheet(null, +nl.dataset.newles, ui.rcat || 'school');
     const ls = t.closest('[data-les]'); if (ls) return lessonSheet(st.timetable.find(x => x.id === ls.dataset.les));
-    if (t.closest('[data-newoff]')) return offSheet();
+    if (t.closest('[data-newoff]')) return offSheet(null, ui.rcat || 'school');
     const of = t.closest('[data-off]'); if (of) return offSheet(st.ttOff.find(x => x.id === of.dataset.off));
     const dt = t.closest('[data-dltoggle]'); if (dt) { e.stopPropagation(); return S.toggleDeadline(dt.dataset.dltoggle); }
     const bk = t.closest('[data-blocks]'); if (bk) { e.stopPropagation(); return blockSheet(st.deadlines.find(x => x.id === bk.dataset.blocks)); }
