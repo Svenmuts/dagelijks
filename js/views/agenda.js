@@ -5,6 +5,7 @@ import { itemSheet } from '../sheets.js';
 import { itemRow } from './today.js';
 import { bindSwipe, toggleWithUndo } from '../ux.js';
 import { bdaySheet, bdayLine } from '../extras.js';
+import { sharePlan } from '../more.js';
 
 const HOUR = 56; // px per uur
 const ui = { mode: 'day', sel: null, month: null, scrollTo: true, dir: 0 };
@@ -68,6 +69,7 @@ function dayView(t) {
       <div class="cal-top">
         <button class="cal-back" data-month>${icon.left}<span>${cap(S.monthName(d))}</span></button>
         <div class="cal-actions">
+          <button class="cal-link" data-share aria-label="Planning delen">${icon.share}</button>
           <button class="cal-link" data-later aria-label="Later">${icon.inbox}</button>
           <button class="cal-link" data-add aria-label="Nieuw">${icon.plus}</button>
         </div>
@@ -114,6 +116,7 @@ function monthView(t) {
       <div class="cal-top">
         <button class="cal-back cal-year" data-year aria-label="Kies een jaar en maand"><span>${y}</span><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1.5 1.5L6 6l4.5-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <div class="cal-actions">
+          <button class="cal-link" data-share aria-label="Planning delen">${icon.share}</button>
           <button class="cal-link" data-later aria-label="Later">${icon.inbox}</button>
           <button class="cal-link" data-add aria-label="Nieuw">${icon.plus}</button>
         </div>
@@ -151,6 +154,7 @@ function weekView(t) {
       <div class="cal-top">
         <button class="cal-back" data-month>${icon.left}<span>${cap(S.monthName(ui.sel))}</span></button>
         <div class="cal-actions">
+          <button class="cal-link" data-share aria-label="Planning delen">${icon.share}</button>
           <button class="cal-link" data-later aria-label="Later">${icon.inbox}</button>
           <button class="cal-link" data-add aria-label="Nieuw">${icon.plus}</button>
         </div>
@@ -261,6 +265,7 @@ export function render(root) {
     if (tg.closest('[data-openday]')) { ui.mode = 'day'; ui.scrollTo = true; return render(root); }
     if (tg.closest('[data-month]')) { ui.mode = 'month'; ui.month = ui.sel.slice(0, 8) + '01'; root.scrollTop = 0; return render(root); }
     if (tg.closest('[data-year]')) return yearSheet(root);
+    if (tg.closest('[data-share]')) return sharePlan(ui.mode === 'week' ? S.weekDays(ui.sel) : [ui.sel]);
     if (tg.closest('[data-later]')) { ui.mode = 'later'; root.scrollTop = 0; return render(root); }
     if (tg.closest('[data-backday]')) { ui.mode = 'day'; ui.scrollTo = true; return render(root); }
     if (tg.closest('[data-today]')) { go(t); ui.month = t.slice(0, 8) + '01'; ui.scrollTo = true; return render(root); }

@@ -67,6 +67,28 @@ bar.innerHTML = '<span class="tab-ind" aria-hidden="true"></span>' + TABS.map(([
   bar.addEventListener('pointercancel', e => { if (drag?.on) { drag = null; bar.classList.remove('dragging'); ind.style.transform = `translateX(${TABS.findIndex(t => t[0] === current) * 100}%)`; } else drag = null; });
   bar.addEventListener('click', e => { if (eatClick) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 }
+// vegen over de pagina: naar de tab links of rechts
+{
+  const OWN = '[data-timeline],[data-swipe],[data-wswipe],.cal-week,.sw,input,select,textarea,[data-seg],.energy,.no-tabswipe';
+  const scrollsX = (el) => { for (let n = el; n && n !== view; n = n.parentElement) { if (n.scrollWidth > n.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true; } return false; };
+  let sx = null;
+  view.addEventListener('touchstart', e => {
+    sx = null;
+    if (e.touches.length > 1 || e.target.closest(OWN) || scrollsX(e.target)) return;
+    sx = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+  }, { passive: true });
+  view.addEventListener('touchend', e => {
+    if (!sx) return; const s0 = sx; sx = null;
+    const dx = e.changedTouches[0].clientX - s0.x, dy = e.changedTouches[0].clientY - s0.y;
+    if (Date.now() - s0.t > 600 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2) return;
+    if (document.querySelector('.sheet.show')) return;
+    const i = TABS.findIndex(t => t[0] === current) + (dx < 0 ? 1 : -1);
+    if (i < 0 || i >= TABS.length) return;
+    view.dataset.dir = dx < 0 ? 'r' : 'l';
+    go(TABS[i][0]);
+    setTimeout(() => delete view.dataset.dir, 600);
+  });
+}
 bar.addEventListener('click', e => {
   const b = e.target.closest('[data-tab]'); if (!b) return;
   if (b.dataset.tab === current) view.scrollTo({ top: 0, behavior: 'smooth' });

@@ -3,6 +3,7 @@ import * as S from './store.js';
 import { esc, icon, sheet, toast, confetti, $, $$ } from './ui.js';
 import { planDay, withUndo } from './ux.js';
 import { blockSheet } from './sheets.js';
+import { calBday } from './more.js';
 
 // ---------- verjaardagen ----------
 const MAANDEN = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
@@ -23,6 +24,7 @@ export function bdaySheet(bd, preset = {}) {
         <label class="field"><span>Geboortejaar</span><input id="b-y" type="number" inputmode="numeric" placeholder="Optioneel" value="${b.year || ''}" style="max-width:110px;text-align:right"></label>
       </div>
       <p class="foot-note">Staat elk jaar vanzelf in je agenda. Met een geboortejaar zie je ook hoe oud iemand wordt.</p>
+      ${bd ? `<button class="pill-btn full tinted mt" style="--c:var(--blue)" data-ical>${icon.cal} Zet in iPhone Agenda</button>` : ''}
       ${bd ? `<button class="pill-btn full tinted mt" style="--c:var(--red)" data-del>${icon.trash} Verwijder verjaardag</button>` : ''}`;
     const btn = $('[data-sheet=right]', el);
     const n = $('#b-n', el); n.oninput = () => { b.name = n.value; btn.disabled = !n.value.trim(); };
@@ -30,6 +32,7 @@ export function bdaySheet(bd, preset = {}) {
     $('#b-d', el).onchange = e => b.day = +e.target.value;
     $('#b-m', el).onchange = e => { b.month = +e.target.value; b.day = Math.min(b.day, days()); draw(el); };
     $('#b-y', el).oninput = e => { const y = +e.target.value; b.year = y >= 1900 && y <= new Date().getFullYear() ? y : null; };
+    const ic = $('[data-ical]', el); if (ic) ic.onclick = () => calBday({ ...bd, ...b });
     const del = $('[data-del]', el); if (del) del.onclick = () => { S.update(s => { s.birthdays = s.birthdays.filter(x => x.id !== bd.id); }); closeRef(); toast('Verjaardag verwijderd', '🗑️'); };
   };
   sheet({

@@ -129,6 +129,11 @@ const fresh = () => {
     ],
     rewardLog: [],    // {id,rewardId,title,emoji,cost,date,at}
     birthdays: [],    // {id,name,month(0-11),day,year?}
+    lists: [          // lijstjes {id,name,emoji,items:[{id,t,done}]}
+      { id: 'boodschappen', name: 'Boodschappen', emoji: '🛒', items: [] },
+      { id: 'inpak', name: 'Inpaklijst', emoji: '🧳', items: [] },
+      { id: 'ideeen', name: 'Ideeën', emoji: '💡', items: [] },
+    ],
     restDays: {},     // datum -> true: rustdag, stad en reeks staan stil
     workouts: [],     // {id,date,type:'gym'|'run',title,exercises:[{name,sets:[{reps,kg}]}],km,min,note}
     city: {

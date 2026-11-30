@@ -1,5 +1,6 @@
 // UX-hulpjes: thema, ongedaan maken, vegen op rijen, snel toevoegen, beloning laten vliegen.
 import * as S from './store.js';
+import { parseListAdd, addToList } from './more.js';
 import { esc, icon, toast, confirmSheet } from './ui.js';
 
 // ---------- thema (licht / donker / automatisch) ----------
@@ -247,8 +248,9 @@ export function bindQuick(root, opts = {}) {
   const upd = () => {
     const v = inp.value.trim();
     f.classList.toggle('has', !!v);
-    const bd = v && parseBirthday(v);
-    prev.innerHTML = bd ? `<span class="qc" style="--c:var(--pink)">🎂 Verjaardag</span><span class="qc">${esc(bd.name)}</span><span class="qc">${esc(S.shortDate(bd.date))}</span>${bd.year ? `<span class="qc">${bd.year}</span>` : ''}` : v ? quickChips(parseQuick(v)) : document.activeElement === inp ? '<span class="qhint">Probeer: <b>morgen 14:00 les geluid</b>, <b>vrijdag gym</b> of <b>ooit kast opruimen</b></span>' : '';
+    const la = v && parseListAdd(v);
+    const bd = !la && v && parseBirthday(v);
+    prev.innerHTML = la ? `<span class="qc" style="--c:var(--blue)">${la.list.emoji} ${esc(la.list.name)}</span>${la.items.map(x => `<span class="qc">${esc(x)}</span>`).join('')}` : bd ? `<span class="qc" style="--c:var(--pink)">🎂 Verjaardag</span><span class="qc">${esc(bd.name)}</span><span class="qc">${esc(S.shortDate(bd.date))}</span>${bd.year ? `<span class="qc">${bd.year}</span>` : ''}` : v ? quickChips(parseQuick(v)) : document.activeElement === inp ? '<span class="qhint">Probeer: <b>morgen 14:00 les geluid</b>, <b>vrijdag gym</b> of <b>ooit kast opruimen</b></span>' : '';
     f.classList.toggle('hint', !v && document.activeElement === inp);
   };
   inp.addEventListener('input', upd);
@@ -257,6 +259,8 @@ export function bindQuick(root, opts = {}) {
   f.addEventListener('submit', e => {
     e.preventDefault();
     const v = inp.value.trim(); if (!v) return;
+    const la = parseListAdd(v);
+    if (la) { inp.value = ''; upd(); inp.blur(); return addToList(la); }
     const bd = parseBirthday(v);
     if (bd) { inp.value = ''; upd(); inp.blur(); const { date, ...b } = bd; return withUndo(`Verjaardag van ${b.name} staat erin`, '🎂', () => S.update(s => { s.birthdays.push({ id: S.uid(), ...b }); })); }
     const p = parseQuick(v);

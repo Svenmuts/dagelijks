@@ -5,6 +5,7 @@ import { openFocus } from '../focus.js';
 import { swipeWrap, bindSwipe, quickBar, bindQuick, toggleWithUndo, doExport, backupDue } from '../ux.js';
 import { showLater } from './agenda.js';
 import { planDaySheet, cleanupSheet, reviewSheet, reviewDue, bdaySheet, bdayLine, inDaysTxt } from '../extras.js';
+import { searchSheet, listsSheet, openListCount, eveningSheet, eveningDue } from '../more.js';
 
 const ENERGY = ['', '😴', '🥱', '🙂', '😊', '⚡'];
 // De ochtend-check-in kan alleen tot 11:00.
@@ -27,6 +28,8 @@ export function itemRow(it, opts = {}) {
     it.room ? it.room : '',
     it.small && !it.done ? '🌱 klein' : '',
     subj && (!it.lesson || it.work) ? subj.name : '',
+    it.subs?.length ? `☑️ ${it.subs.filter(x => x.done).length}/${it.subs.length}` : '',
+    it.hw ? `📚 voor ${it.hw}` : '',
     it.seriesId ? '🔁' : '',
   ].filter(Boolean).join(' · ');
   let html;
@@ -120,7 +123,7 @@ export function render(root) {
   root.innerHTML = `
     <header class="head">
       <div><div class="eyebrow">${esc(S.longDate(d))}</div><h1>Vandaag</h1></div>
-      <div class="actions"><button class="circle-btn solid" data-add aria-label="Toevoegen">${icon.plus}</button></div>
+      <div class="actions"><button class="circle-btn" data-search aria-label="Zoeken">${icon.search}</button><button class="circle-btn solid" data-add aria-label="Toevoegen">${icon.plus}</button></div>
     </header>
 
     ${quickBar()}
@@ -144,6 +147,7 @@ export function render(root) {
 
     ${nn}
     ${bdays.length ? `<section class="soft-card bday"><span class="e">🎂</span><div class="main">${bdays.map(b => `<button data-bd="${b.id}">${b.inDays === 0 ? `<b>${esc(bdayLine(b))} vandaag!</b>` : `<span>${esc(b.name)} ${inDaysTxt(b.inDays)} jarig${b.age ? ` (${b.age})` : ''}</span>`}</button>`).join('')}</div></section>` : ''}
+    ${eveningDue() ? `<button class="soft-card evening" data-evening><span class="e">🌙</span><div class="main"><b>Dag afsluiten</b><span>${openTasks.length ? `${openTasks.length} open ${openTasks.length === 1 ? 'taak' : 'taken'} · ` : ''}zet morgen alvast klaar</span></div>${icon.chev}</button>` : ''}
     ${review ? `<button class="soft-card review" data-review><span class="e">📊</span><div class="main"><b>${S.dow(d) === 6 ? 'Je week in het kort' : 'Terugblik op vorige week'}</b><span>Kijk terug en zet volgende week klaar</span></div>${icon.chev}</button>` : ''}
     ${late.length ? `<button class="soft-card cleanup" data-cleanup><span class="e">🧹</span><div class="main"><b>${late.length} ${late.length === 1 ? 'taak' : 'taken'} van eerder</b><span>Even opruimen: vandaag, later of weg</span></div>${icon.chev}</button>` : ''}
     ${countdown(d)}
@@ -172,6 +176,7 @@ export function render(root) {
     ${doneTasks.length ? `
       <button class="done-toggle ${ui.showDone ? 'open' : ''}" data-showdone aria-expanded="${ui.showDone}">${icon.check}<span>${doneTasks.length} afgerond</span>${icon.chev}</button>
       ${ui.showDone ? `<div class="list done-list">${doneTasks.map(t => itemRow(t)).join('')}</div>` : ''}` : ''}
+    <button class="later-link" data-lists>${icon.list}<span>Lijstjes${(n => n ? ` · ${n} open` : '')(openListCount())}</span>${icon.chev}</button>
     ${laterN ? `<button class="later-link" data-later>${icon.inbox}<span>${laterN} ${laterN === 1 ? 'ding' : 'dingen'} voor later</span>${icon.chev}</button>` : ''}
     ${backupDue() ? `<section class="backup-nudge"><span class="e">💾</span><div class="main"><b>Tijd voor een back-up</b><span>${st.settings.lastBackup ? 'Laatste: ' + esc(S.relDay(st.settings.lastBackup).toLowerCase()) : 'Je hebt nog nooit een back-up gemaakt'}</span></div><button class="pill-btn tinted" style="--c:var(--blue)" data-backup>Maak</button><button class="x" data-backupx aria-label="Later herinneren">${icon.x}</button></section>` : ''}
     <p class="foot-note center hint">Veeg een taak naar rechts om af te vinken, naar links voor morgen of verwijderen.</p>
@@ -192,6 +197,9 @@ export function render(root) {
     if (dlo) { const x = S.get().deadlines.find(y => y.id === dlo.dataset.dlopen); if (x) return S.blocksOf(x.id).length || S.diffDays(d, x.date) < 1 ? deadlineSheet(x) : blockSheet(x); }
     const bdb = t.closest('[data-bd]'); if (bdb) return bdaySheet(S.get().birthdays.find(b => b.id === bdb.dataset.bd));
     if (t.closest('[data-planday]')) return planDaySheet();
+    if (t.closest('[data-search]')) return searchSheet();
+    if (t.closest('[data-lists]')) return listsSheet();
+    if (t.closest('[data-evening]')) return eveningSheet();
     if (t.closest('[data-cleanup]')) return cleanupSheet();
     if (t.closest('[data-review]')) return reviewSheet();
     if (t.closest('[data-later]')) { showLater(); return document.querySelector('[data-tab=agenda]')?.click(); }

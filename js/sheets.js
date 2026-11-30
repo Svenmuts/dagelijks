@@ -1,5 +1,6 @@
 import * as S from './store.js';
 import { esc, sheet, icon, segmented, toast, confirmSheet, checkbox, confetti, $, $$ } from './ui.js';
+import { calItem, calDeadline, homeworkSheet } from './more.js';
 
 const areaChips = sel => Object.entries(S.AREAS).map(([k, a]) =>
   `<button class="chip ${sel === k ? 'on' : ''}" style="--c:${a.color}" data-area="${k}"><span class="dot" style="--c:${a.color}"></span>${a.name}</button>`).join('');
@@ -7,11 +8,13 @@ const areaChips = sel => Object.entries(S.AREAS).map(([k, a]) =>
 const subjectOptions = sel => S.get().subjects.map(s => `<option value="${s.id}" ${s.id === sel ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
 
 // ---------- Taak / afspraak toevoegen of bewerken ----------
-export function itemSheet({ item, date, kind, time } = {}) {
+export function itemSheet({ item, date, kind, time, preset } = {}) {
   if (item?.lesson) return lessonDaySheet(item);
   const st = S.get();
-  const it = item ? { ...item } : { kind: kind || 'task', title: '', date: date === undefined ? S.today() : date, time: time || null, end: time ? `${String(Math.min(23, +time.slice(0, 2) + 1)).padStart(2, '0')}:${time.slice(3)}` : null, area: 'plan', subjectId: null };
+  const it = item ? { ...item } : { kind: kind || 'task', title: '', date: date === undefined ? S.today() : date, time: time || null, end: time ? `${String(Math.min(23, +time.slice(0, 2) + 1)).padStart(2, '0')}:${time.slice(3)}` : null, area: 'plan', subjectId: null, ...preset };
   const t = S.today();
+  let subs = (it.subs || []).map(x => ({ ...x }));
+  const saveSubs = () => { if (item) S.editItem(item.id, { subs: subs.filter(x => x.t.trim()).map(x => ({ ...x })) }); };
   const when = () => it.date === null ? 'later' : it.date === t ? 'today' : it.date === S.addDays(t, 1) ? 'tomorrow' : 'pick';
   const series = item ? S.seriesOf(item) : null;
   let repeat = series ? series.rule : '';
@@ -40,8 +43,18 @@ export function itemSheet({ item, date, kind, time } = {}) {
       <div class="chips" style="margin-bottom:12px">${areaChips(it.area)}</div>
       ${it.area === 'study' ? `<div class="form-group"><label class="field"><span>Project</span><select id="f-subj"><option value="">Geen</option>${subjectOptions(it.subjectId)}</select></label></div>` : ''}
       ${it.kind === 'task' ? `<div class="form-group"><div class="field"><span>Klein klusje <small class="muted">· max 15 min</small></span><button class="switch ${it.small ? 'on' : ''}" data-small aria-label="Klein klusje" style="margin-left:auto"></button></div></div>` : ''}
+      ${it.kind === 'task' ? `<div class="form-label">Subtaken${subs.length ? ` <small>${subs.filter(x => x.done).length}/${subs.length}</small>` : ''}</div>
+      <div class="form-group subs">
+        ${subs.map(x => `<div class="field sub-row ${x.done ? 'done' : ''}"><button data-subt="${x.id}" aria-label="${x.done ? 'Terugzetten' : 'Afvinken'}">${checkbox(x.done, 'var(--blue)')}</button><input data-subi="${x.id}" value="${esc(x.t)}" autocomplete="off" enterkeyhint="done"><button class="sub-x" data-subx="${x.id}" aria-label="Verwijder subtaak">${icon.x}</button></div>`).join('')}
+        <label class="field sub-add"><span class="sub-plus">${icon.plus}</span><input id="f-sub" placeholder="Subtaak toevoegen" autocomplete="off" enterkeyhint="done"></label>
+      </div>` : ''}
+      ${preset?.copy ? `<p class="foot-note" style="margin-top:0">Dit is een kopie. Kies een datum en tik op het vinkje.</p>` : ''}
       <div style="height:6px"></div>
-      ${item ? `<button class="pill-btn full tinted" style="--c:var(--red)" data-del>${icon.trash} Verwijderen</button>` : ''}`;
+      ${item ? `<div class="btn-pair">
+        <button class="pill-btn tinted" style="--c:var(--blue)" data-dup>${icon.copy} Dupliceer</button>
+        ${it.date ? `<button class="pill-btn tinted" style="--c:var(--blue)" data-ical>${icon.cal} In Agenda</button>` : ''}
+      </div>
+      <button class="pill-btn full tinted" style="--c:var(--red)" data-del>${icon.trash} Verwijderen</button>` : ''}`;
     const ti = $('#f-title', el);
     ti.oninput = () => { it.title = ti.value; $('[data-sheet=right]', el).disabled = !ti.value.trim(); };
     ti.onkeydown = e => { if (e.key === 'Enter') ti.blur(); };
@@ -60,6 +73,18 @@ export function itemSheet({ item, date, kind, time } = {}) {
     });
     $$('[data-area]', el).forEach(b => b.onclick = () => { it.area = b.dataset.area; render(el); });
     const sm = $('[data-small]', el); if (sm) sm.onclick = () => { it.small = !it.small; sm.classList.toggle('on', it.small); };
+    const fsub = $('#f-sub', el);
+    if (fsub) fsub.onkeydown = e => {
+      if (e.key !== 'Enter') return; e.preventDefault();
+      const v = fsub.value.trim(); if (!v) return fsub.blur();
+      subs.push({ id: S.uid(), t: v, done: false }); saveSubs(); render(el); $('#f-sub', el).focus();
+    };
+    $$('[data-subt]', el).forEach(b => b.onclick = () => { const x = subs.find(y => y.id === b.dataset.subt); x.done = !x.done; saveSubs(); render(el); });
+    $$('[data-subx]', el).forEach(b => b.onclick = () => { subs = subs.filter(y => y.id !== b.dataset.subx); saveSubs(); render(el); });
+    $$('[data-subi]', el).forEach(i => { i.oninput = () => { subs.find(y => y.id === i.dataset.subi).t = i.value; }; i.onchange = saveSubs; i.onkeydown = e => { if (e.key === 'Enter') i.blur(); }; });
+    const dup = $('[data-dup]', el);
+    if (dup) dup.onclick = () => { closeRef(); setTimeout(() => itemSheet({ preset: { copy: true, kind: it.kind, title: it.title, date: it.date, time: it.time, end: it.end, area: it.area, subjectId: it.subjectId, small: it.small, subs: subs.map(x => ({ ...x, id: S.uid(), done: false })) } }), 320); };
+    const ical = $('[data-ical]', el); if (ical) ical.onclick = () => calItem({ ...item, ...it });
     const del = $('[data-del]', el);
     if (del) del.onclick = () => {
       if (!series) return confirmSheet(`${item.kind === 'event' ? 'Afspraak' : 'Taak'} verwijderen?`, `Weet je zeker dat je “${item.title}” wilt verwijderen?`, 'Verwijder', () => { S.deleteItem(item.id); closeRef(); toast('Verwijderd', '🗑️'); });
@@ -71,12 +96,13 @@ export function itemSheet({ item, date, kind, time } = {}) {
   };
   let closeRef;
   sheet({
-    title: item ? 'Bewerk' : it.kind === 'event' ? 'Nieuwe afspraak' : 'Nieuw',
+    title: item ? 'Bewerk' : preset?.copy ? 'Kopie' : it.kind === 'event' ? 'Nieuwe afspraak' : 'Nieuw',
     right: item ? 'Bewaar' : 'Voeg toe',
     onMount(el, close) { closeRef = close; render(el); if (!item) setTimeout(() => $('#f-title', el)?.focus(), 350); },
-    onRight() {
+    onRight(el) {
       if (!it.title.trim()) return false;
-      const data = { kind: it.kind, title: it.title.trim(), date: it.date, time: it.date ? it.time : null, end: it.kind === 'event' && it.date ? it.end : null, area: it.area, subjectId: it.area === 'study' ? it.subjectId : null, small: it.kind === 'task' && !!it.small };
+      const fs2 = $('#f-sub', el); if (fs2?.value.trim()) subs.push({ id: S.uid(), t: fs2.value.trim(), done: false });
+      const data = { kind: it.kind, title: it.title.trim(), date: it.date, time: it.date ? it.time : null, end: it.kind === 'event' && it.date ? it.end : null, area: it.area, subjectId: it.area === 'study' ? it.subjectId : null, small: it.kind === 'task' && !!it.small, subs: it.kind === 'task' ? subs.filter(x => x.t.trim()) : [] };
       if (item && series) {
         seriesChoice('Herhaling wijzigen', 'Alleen deze', 'Deze en alle volgende', false, all => {
           if (all) S.editSeriesFrom(item.id, data); else S.editItem(item.id, data);
@@ -165,6 +191,7 @@ function lessonDaySheet(it) {
         <label class="field"><span>Einde</span><input type="time" id="ld-e" value="${f.end}" step="300"></label>
         <label class="field"><span>${W.plek}</span><input id="ld-r" value="${esc(f.room)}" placeholder="${W.ph}" style="text-align:right" autocomplete="off"></label>
       </div>
+      ${!it.work && !it.cancelled ? `<button class="pill-btn full tinted" style="--c:var(--indigo);margin-bottom:10px" data-hw>📚 Huiswerk opgeven</button>` : ''}
       ${it.cancelled ? '' : `<button class="pill-btn full tinted" style="--c:var(--red);margin-bottom:10px" data-skip>Deze ${W.een} valt uit</button>`}
       ${it.cancelled ? `<button class="pill-btn full tinted" style="--c:var(--green);margin-bottom:10px" data-skip>${W.De} gaat toch door</button>` : ''}
       ${it.changed ? `<button class="pill-btn full tinted" style="--c:var(--label-2);margin-bottom:10px" data-reset>Terug naar rooster (${les ? `${les.start}–${les.end}${les.room ? ', ' + esc(les.room) : ''}` : ''})</button>` : ''}`,
@@ -181,6 +208,7 @@ function lessonDaySheet(it) {
       $('#ld-r', el).oninput = e => f.room = e.target.value;
       chk();
       $('[data-skip]', el).onclick = () => { close(); S.toggleLessonSkip(it.date, it.lessonId); toast(it.cancelled ? `${W.De} staat weer in je agenda` : `${W.De} valt uit`, it.cancelled ? W.icon : '🎉'); };
+      const hw = $('[data-hw]', el); if (hw) hw.onclick = () => { close(); setTimeout(() => homeworkSheet(it), 320); };
       const rs = $('[data-reset]', el); if (rs) rs.onclick = () => { close(); S.setLessonOverride(it.date, it.lessonId, null); toast('Terug naar je rooster', '↩️'); };
     },
     onRight() {
@@ -355,6 +383,7 @@ export function deadlineSheet(dl) {
         return `<div class="form-label">Voorbereiding</div><div class="list" style="margin-bottom:16px">
           ${bl.map(b => `<div class="row static" style="--inset:16px"><div class="main"><div class="title ${b.done ? 'muted' : ''}">${b.done ? '✓ ' : ''}${esc(S.relDay(b.date))} · ${b.time}–${b.end}</div></div></div>`).join('')}
           <button class="row" data-plan style="--inset:16px"><span class="ic" style="--c:var(--indigo)">${icon.cal}</span><div class="main"><div class="title">${bl.length ? 'Meer blokjes plannen' : 'Plannen'}</div>${bl.length ? `<div class="sub">${dn}/${bl.length} gedaan</div>` : ''}</div>${icon.chev}</button></div>`; })() : ''}
+      ${dl ? `<button class="pill-btn full tinted" style="--c:var(--blue);margin-bottom:10px" data-ical>${icon.cal} Zet in iPhone Agenda</button>` : ''}
       ${dl ? `<button class="pill-btn full tinted" style="--c:var(--red)" data-del>${icon.trash} Verwijder deadline</button>` : ''}`,
     onMount(el, close) {
       const t = $('#d-t', el);
@@ -364,6 +393,7 @@ export function deadlineSheet(dl) {
       $('#d-s', el).onchange = e => d.subjectId = e.target.value;
       $('#d-d', el).onchange = e => d.date = e.target.value || d.date;
       const del = $('[data-del]', el); if (del) del.onclick = () => confirmSheet('Deadline verwijderen?', `Weet je zeker dat je “${dl.title}” wilt verwijderen? Open studieblokjes verdwijnen ook.`, 'Verwijder', () => { close(); S.update(s => { s.deadlines = s.deadlines.filter(x => x.id !== dl.id); s.items = s.items.filter(i => i.deadlineId !== dl.id || i.done); }); toast('Deadline verwijderd', '🗑️'); });
+      const ic = $('[data-ical]', el); if (ic) ic.onclick = () => calDeadline({ ...dl, title: d.title || dl.title, date: d.date });
       const pl = $('[data-plan]', el); if (pl) pl.onclick = () => { close(); setTimeout(() => blockSheet(S.get().deadlines.find(x => x.id === dl.id)), 300); };
       if (!dl) setTimeout(() => t.focus(), 350);
     },

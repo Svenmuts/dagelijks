@@ -1,4 +1,5 @@
 import * as S from '../store.js';
+import { runChart } from '../more.js';
 import { esc, icon, segmented, checkbox } from '../ui.js';
 import { subjectSheet, deadlineSheet, gymSheet, runSheet, workoutDetail, habitSheet, routineSheet, blockSheet, lessonSheet, offSheet } from '../sheets.js';
 import { openFocus } from '../focus.js';
@@ -81,6 +82,7 @@ function sport() {
       <div class="k" style="text-align:right">${gym} x fitness<br>${wk.length - gym} x hardlopen</div></div>
       ${weekBars(vals, 'var(--orange)', t)}
     </section>
+    ${runChart()}
     <div class="section-title">Schema's <button class="link" data-newroutine>Nieuw</button></div>
     ${st.routines.length ? `<div class="list">${st.routines.map(r => `
       <div class="row" data-routine="${r.id}" role="button" tabindex="0">
