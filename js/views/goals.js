@@ -1,6 +1,6 @@
 import * as S from '../store.js';
 import { esc, icon, segmented, checkbox } from '../ui.js';
-import { subjectSheet, deadlineSheet, gymSheet, runSheet, workoutDetail, habitSheet } from '../sheets.js';
+import { subjectSheet, deadlineSheet, gymSheet, runSheet, workoutDetail, habitSheet, routineSheet, blockSheet } from '../sheets.js';
 import { openFocus } from '../focus.js';
 
 const ui = { tab: 'study' };
@@ -39,9 +39,12 @@ function study() {
     ${dls.length ? `<div class="list">${dls.map(x => {
       const s = S.subject(x.subjectId); const n = S.diffDays(t, x.date);
       const when = n < 0 ? `${-n} dag${n === -1 ? '' : 'en'} te laat` : n === 0 ? 'Vandaag!' : n === 1 ? 'Morgen' : `Nog ${n} dagen`;
-      return `<div class="row ${n < 0 ? 'overdue' : ''}" data-dl="${x.id}" role="button" tabindex="0">
+      const bl = S.blocksOf(x.id), bd = bl.filter(b => b.done).length;
+      return `<div class="row dl-row ${n < 0 ? 'overdue' : ''}" data-dl="${x.id}" role="button" tabindex="0">
         <button data-dltoggle="${x.id}" aria-label="Afronden">${checkbox(false, s?.color)}</button>
-        <div class="main"><div class="title">${esc(x.title)}</div><div class="sub">${esc(s?.name || '')} · ${S.shortDate(x.date)}</div></div>
+        <div class="main"><div class="title">${esc(x.title)}</div><div class="sub">${esc(s?.name || '')} · ${S.shortDate(x.date)}</div>
+          ${bl.length ? `<div class="bl-dots" aria-label="${bd} van ${bl.length} studieblokjes gedaan">${bl.map(b => `<i class="${b.done ? 'on' : ''}" style="--c:${s?.color || 'var(--indigo)'}"></i>`).join('')}<span>${bd}/${bl.length} blokjes</span></div>`
+            : n >= 1 ? `<button class="link-sm" data-blocks="${x.id}">${icon.cal} Studieblokjes plannen</button>` : ''}</div>
         <span class="tag" style="--c:${n <= 2 ? 'var(--red)' : n <= 7 ? 'var(--orange)' : 'var(--label-2)'}">${when}</span></div>`;
     }).join('')}${doneDls.map(x => `<div class="row done" data-dl="${x.id}" role="button"><button data-dltoggle="${x.id}">${checkbox(true, S.subject(x.subjectId)?.color)}</button><div class="main"><div class="title">${esc(x.title)}</div></div></div>`).join('')}</div>`
       : `<div class="list"><div class="empty"><span class="em">🎯</span>Geen deadlines. Voeg opdrachten, toetsen of klussen toe, dan zie je hoeveel tijd je nog hebt.</div></div>`}
@@ -79,6 +82,16 @@ function sport() {
       <div class="k" style="text-align:right">${gym} x fitness<br>${wk.length - gym} x hardlopen</div></div>
       ${weekBars(vals, 'var(--orange)', t)}
     </section>
+    <div class="section-title">Schema's <button class="link" data-newroutine>Nieuw</button></div>
+    ${st.routines.length ? `<div class="list">${st.routines.map(r => `
+      <div class="row" data-routine="${r.id}" role="button" tabindex="0">
+        <span class="ic" style="--c:var(--orange)">${icon.dumbbell}</span>
+        <div class="main"><div class="title">${esc(r.name)}</div><div class="sub">${r.exercises.length} oefening${r.exercises.length === 1 ? '' : 'en'} · ${esc(r.exercises.map(e => e.name).join(', '))}</div></div>
+        <button class="pill-btn tinted go-sm" style="--c:var(--orange)" data-startroutine="${r.id}">Start</button></div>`).join('')}</div>`
+      : `<div class="list"><button class="row" data-newroutine style="--inset:16px"><div class="main"><div class="title">Maak je eerste schema</div><div class="sub">Bijv. Push, Pull, Legs. Daarna start je een training met één tik.</div></div>${icon.chev}</button></div>`}
+
+    ${recordsHtml()}
+
     <div class="section-title">Geschiedenis</div>
     ${hist.length ? `<div class="list">${hist.map(w => `
       <button class="row" data-w="${w.id}">
@@ -87,6 +100,22 @@ function sport() {
         <div class="sub">${w.type === 'run' ? `${String(w.km).replace('.', ',')} km · ${S.fmtMin(w.min)}` : `${w.exercises.length} oefening${w.exercises.length === 1 ? '' : 'en'} · ${w.exercises.reduce((a, e) => a + e.sets.length, 0)} sets`}</div></div>
         <span class="trail">${S.relDay(w.date)} ${icon.chev}</span></button>`).join('')}</div>`
       : `<div class="list"><div class="empty"><span class="em">👟</span>Nog geen trainingen. Log je eerste en zie je sportschool groeien.</div></div>`}`;
+}
+
+const nl = n => String(Math.round(n * 10) / 10).replace('.', ',');
+const paceTxt = p => `${Math.floor(p)}:${String(Math.round((p % 1) * 60) % 60).padStart(2, '0')}`;
+function recordsHtml() {
+  const r = S.records();
+  const lifts = Object.values(r.lift).sort((a, b) => b.kg - a.kg).slice(0, 6);
+  const cards = [
+    ...lifts.map(l => ({ k: l.name, v: `${nl(l.kg)}<small>kg × ${l.reps}</small>`, d: l.date, c: 'var(--orange)' })),
+    r.longest && { k: 'Langste loop', v: `${nl(r.longest.km)}<small>km</small>`, d: r.longest.date, c: 'var(--pink)' },
+    r.pace && { k: 'Snelste tempo', v: `${paceTxt(S.paceOf(r.pace))}<small>/km</small>`, d: r.pace.date, c: 'var(--pink)' },
+    r.fiveK && { k: '5 km', v: `${paceTxt(S.paceOf(r.fiveK) * 5)}<small>min</small>`, d: r.fiveK.date, c: 'var(--pink)' },
+  ].filter(Boolean);
+  if (!cards.length) return '';
+  return `<div class="section-title">Records 🏆</div>
+    <div class="rec-row">${cards.map(c => `<div class="rec" style="--c:${c.c}"><div class="k">${esc(c.k)}</div><div class="v">${c.v}</div><div class="d">${esc(S.shortDate(c.d))}</div></div>`).join('')}</div>`;
 }
 
 function habits() {
@@ -118,10 +147,14 @@ export function render(root) {
     const seg = t.closest('[data-segval]'); if (seg) { ui.tab = seg.dataset.segval; return render(root); }
     if (t.closest('[data-focus]')) return openFocus();
     const dt = t.closest('[data-dltoggle]'); if (dt) { e.stopPropagation(); return S.toggleDeadline(dt.dataset.dltoggle); }
+    const bk = t.closest('[data-blocks]'); if (bk) { e.stopPropagation(); return blockSheet(st.deadlines.find(x => x.id === bk.dataset.blocks)); }
     const dl = t.closest('[data-dl]'); if (dl) return deadlineSheet(st.deadlines.find(x => x.id === dl.dataset.dl));
     if (t.closest('[data-newdl]')) return deadlineSheet();
     if (t.closest('[data-newsubj]')) return subjectSheet();
     const sj = t.closest('[data-subj]'); if (sj) return subjectSheet(st.subjects.find(s => s.id === sj.dataset.subj));
+        const sr = t.closest('[data-startroutine]'); if (sr) { e.stopPropagation(); return gymSheet({ routine: st.routines.find(x => x.id === sr.dataset.startroutine) }); }
+    const ro = t.closest('[data-routine]'); if (ro) return routineSheet(st.routines.find(x => x.id === ro.dataset.routine));
+    if (t.closest('[data-newroutine]')) return routineSheet();
     if (t.closest('[data-gym]')) return gymSheet();
     if (t.closest('[data-run]')) return runSheet();
     const w = t.closest('[data-w]'); if (w) return workoutDetail(st.workouts.find(x => x.id === w.dataset.w));

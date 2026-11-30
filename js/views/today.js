@@ -1,6 +1,6 @@
 import * as S from '../store.js';
 import { esc, icon, checkbox, ring } from '../ui.js';
-import { itemSheet, checkinSheet, habitSheet } from '../sheets.js';
+import { itemSheet, checkinSheet, habitSheet, deadlineSheet, blockSheet } from '../sheets.js';
 import { openFocus } from '../focus.js';
 import { swipeWrap, bindSwipe, quickBar, bindQuick, toggleWithUndo } from '../ux.js';
 
@@ -65,6 +65,20 @@ function nowNext(d, top, tasks) {
   return parts.length ? `<section class="nownext glass">${parts.join('')}</section>` : '';
 }
 
+// deadlines die eraan komen (komende 7 dagen)
+function countdown(d) {
+  const dls = S.get().deadlines.filter(x => !x.done && S.diffDays(d, x.date) <= 7).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
+  if (!dls.length) return '';
+  return `<section class="countdown">${dls.map(x => {
+    const n = S.diffDays(d, x.date), s = S.subject(x.subjectId);
+    const bl = S.blocksOf(x.id), bd = bl.filter(b => b.done).length;
+    return `<button class="cd ${n <= 1 ? 'hot' : ''}" data-dlopen="${x.id}" style="--c:${s?.color || 'var(--indigo)'}">
+      <span class="n"><b>${n < 0 ? '!' : n}</b><small>${n < 0 ? 'te laat' : n === 1 ? 'dag' : 'dagen'}</small></span>
+      <span class="main"><b>${esc(x.title)}</b><span>${bl.length ? `${bd}/${bl.length} blokjes gedaan` : n >= 1 ? 'Tik om studieblokjes te plannen' : n === 0 ? 'Vandaag inleveren' : 'Deadline voorbij'}</span></span>
+      ${bl.length ? `<span class="bar"><i style="width:${Math.round(bd / bl.length * 100)}%"></i></span>` : ''}</button>`;
+  }).join('')}</section>`;
+}
+
 const ui = { showDone: false };
 
 export function render(root) {
@@ -112,6 +126,7 @@ export function render(root) {
       </section>`}
 
     ${nowNext(d, top, [...late, ...tasks])}
+    ${countdown(d)}
 
     ${ci ? `
       <div class="section-title">Top 3 ${ds.complete ? '<small>Dag voltooid 🎉</small>' : checkinOpen() ? `<button class="link" data-checkin>Wijzig</button>` : ''}</div>
@@ -161,6 +176,8 @@ export function render(root) {
     if (t.closest('[data-add]')) return itemSheet({ date: d });
     if (t.closest('[data-checkin]')) return checkinOpen() ? checkinSheet() : render(root);
     if (t.closest('[data-focus]')) return openFocus();
+    const dlo = t.closest('[data-dlopen]');
+    if (dlo) { const x = S.get().deadlines.find(y => y.id === dlo.dataset.dlopen); if (x) return S.blocksOf(x.id).length || S.diffDays(d, x.date) < 1 ? deadlineSheet(x) : blockSheet(x); }
     if (t.closest('[data-showdone]')) { ui.showDone = !ui.showDone; return render(root); }
     const hb = t.closest('[data-habit]');
     if (hb) return S.toggleHabit(d, hb.dataset.habit);

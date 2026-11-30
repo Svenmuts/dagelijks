@@ -1,5 +1,5 @@
 import * as S from './store.js';
-import { esc, sheet, icon, segmented, toast, confirmSheet, $, $$ } from './ui.js';
+import { esc, sheet, icon, segmented, toast, confirmSheet, checkbox, confetti, $, $$ } from './ui.js';
 
 const areaChips = sel => Object.entries(S.AREAS).map(([k, a]) =>
   `<button class="chip ${sel === k ? 'on' : ''}" style="--c:${a.color}" data-area="${k}"><span class="dot" style="--c:${a.color}"></span>${a.name}</button>`).join('');
@@ -236,6 +236,10 @@ export function deadlineSheet(dl) {
         <label class="field"><span>Project</span><select id="d-s">${subjectOptions(d.subjectId)}</select></label>
         <label class="field"><span>Inleveren op</span><input type="date" id="d-d" value="${d.date}"></label>
       </div>
+      ${dl ? (() => { const bl = S.blocksOf(dl.id).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)), dn = bl.filter(b => b.done).length;
+        return `<div class="form-label">Voorbereiding</div><div class="list" style="margin-bottom:16px">
+          ${bl.map(b => `<div class="row static" style="--inset:16px"><div class="main"><div class="title ${b.done ? 'muted' : ''}">${b.done ? '✓ ' : ''}${esc(S.relDay(b.date))} · ${b.time}–${b.end}</div></div></div>`).join('')}
+          <button class="row" data-plan style="--inset:16px"><span class="ic" style="--c:var(--indigo)">${icon.cal}</span><div class="main"><div class="title">${bl.length ? 'Meer blokjes plannen' : 'Studieblokjes plannen'}</div>${bl.length ? `<div class="sub">${dn}/${bl.length} gedaan</div>` : ''}</div>${icon.chev}</button></div>`; })() : ''}
       ${dl ? `<button class="pill-btn full tinted" style="--c:var(--red)" data-del>${icon.trash} Verwijder deadline</button>` : ''}`,
     onMount(el, close) {
       const t = $('#d-t', el);
@@ -244,72 +248,206 @@ export function deadlineSheet(dl) {
       t.oninput = () => { d.title = t.value; btn.disabled = !t.value.trim(); };
       $('#d-s', el).onchange = e => d.subjectId = e.target.value;
       $('#d-d', el).onchange = e => d.date = e.target.value || d.date;
-      const del = $('[data-del]', el); if (del) del.onclick = () => { close(); S.update(s => { s.deadlines = s.deadlines.filter(x => x.id !== dl.id); }); };
+      const del = $('[data-del]', el); if (del) del.onclick = () => { close(); S.update(s => { s.deadlines = s.deadlines.filter(x => x.id !== dl.id); s.items = s.items.filter(i => i.deadlineId !== dl.id || i.done); }); };
+      const pl = $('[data-plan]', el); if (pl) pl.onclick = () => { close(); setTimeout(() => blockSheet(S.get().deadlines.find(x => x.id === dl.id)), 300); };
       if (!dl) setTimeout(() => t.focus(), 350);
     },
     onRight() {
       if (!d.title.trim()) return false;
-      S.update(s => { if (dl) Object.assign(s.deadlines.find(x => x.id === dl.id), { title: d.title.trim(), subjectId: d.subjectId, date: d.date }); else s.deadlines.push({ id: S.uid(), title: d.title.trim(), subjectId: d.subjectId, date: d.date, done: false }); });
-      if (!dl) toast('Deadline toegevoegd', '🎯');
+      let created = null;
+      S.update(s => { if (dl) Object.assign(s.deadlines.find(x => x.id === dl.id), { title: d.title.trim(), subjectId: d.subjectId, date: d.date }); else s.deadlines.push(created = { id: S.uid(), title: d.title.trim(), subjectId: d.subjectId, date: d.date, done: false }); });
+      if (created) {
+        if (S.diffDays(S.today(), created.date) >= 1) setTimeout(() => blockSheet(created, true), 380);
+        else toast('Deadline toegevoegd', '🎯');
+      }
     },
+  });
+}
+
+// ---------- Studieblokjes voor een deadline ----------
+export function blockSheet(dl, fresh = false) {
+  if (!dl) return;
+  const daysLeft = S.diffDays(S.today(), dl.date);
+  const o = { n: Math.max(1, Math.min(4, Math.ceil(daysLeft / 2))), dur: 60 };
+  let blocks = S.suggestBlocks(dl, o.n, o.dur);
+  const regen = () => { blocks = S.suggestBlocks(dl, o.n, o.dur); };
+  const render = el => {
+    const on = blocks.filter(b => b.on).length;
+    $('.body', el).innerHTML = `
+      <div class="dl-hero"><span class="em">🎯</span><div><b>${esc(dl.title)}</b><span>${daysLeft <= 0 ? 'Vandaag inleveren' : `Nog ${daysLeft} ${daysLeft === 1 ? 'dag' : 'dagen'} · ${esc(S.shortDate(dl.date))}`}</span></div></div>
+      ${blocks.length ? `
+      <p class="muted" style="font-size:calc(15 * var(--u));margin:0 4px 14px">Ik heb ${blocks.length === 1 ? 'een blokje' : `${blocks.length} blokjes`} op vrije momenten gezet. Vink uit wat niet uitkomt of pas de tijd aan.</p>
+      <div class="bl-opts">
+        <div class="stepper"><button data-n="-1" aria-label="Minder blokjes">−</button><span>${o.n} ${o.n === 1 ? 'blok' : 'blokken'}</span><button data-n="1" aria-label="Meer blokjes">+</button></div>
+        ${segmented([['30', '30m'], ['60', '1u'], ['90', '1,5u']], String(o.dur), 'bldur')}
+      </div>
+      <div class="list bl-list">${blocks.map((b, i) => `
+        <div class="row static bl ${b.on ? '' : 'off'}" style="--inset:52px">
+          <button data-on="${i}" aria-label="${b.on ? 'Niet inplannen' : 'Wel inplannen'}">${checkbox(b.on, 'var(--indigo)')}</button>
+          <div class="main"><div class="title">${esc(S.relDay(b.date))}</div><div class="sub">${esc(S.shortDate(b.date))} · tot ${b.end}</div></div>
+          <input type="time" data-time="${i}" value="${b.time}" step="900" aria-label="Begintijd">
+        </div>`).join('')}</div>
+      <button class="pill-btn full mt" style="background:var(--indigo);color:#fff" data-go ${on ? '' : 'disabled'}>${on ? `Plan ${on} ${on === 1 ? 'blokje' : 'blokjes'} in` : 'Niets geselecteerd'}</button>`
+      : `<div class="list"><div class="empty">Er zit geen dag meer tussen tot de deadline. Succes!</div></div>`}`;
+    $$('[data-n]', el).forEach(b => b.onclick = () => { o.n = Math.max(1, Math.min(6, o.n + +b.dataset.n)); regen(); render(el); });
+    $$('[data-seg="bldur"] [data-segval]', el).forEach(b => b.onclick = () => { o.dur = +b.dataset.segval; regen(); render(el); });
+    $$('[data-on]', el).forEach(b => b.onclick = () => { const x = blocks[+b.dataset.on]; x.on = !x.on; render(el); });
+    $$('[data-time]', el).forEach(inp => inp.onchange = () => {
+      const x = blocks[+inp.dataset.time]; if (!inp.value) return;
+      const [h, m] = inp.value.split(':').map(Number); const e = Math.min(23 * 60 + 59, h * 60 + m + o.dur);
+      x.time = inp.value; x.end = `${String(Math.floor(e / 60)).padStart(2, '0')}:${String(e % 60).padStart(2, '0')}`;
+      render(el);
+    });
+    const go = $('[data-go]', el); if (go) go.onclick = () => { const n = S.planBlocks(dl, blocks); closeRef(); toast(`${n} ${n === 1 ? 'blokje' : 'blokjes'} ingepland`, '📚'); };
+  };
+  let closeRef;
+  sheet({
+    title: 'Voorbereiding', left: fresh ? 'Later' : 'Annuleer',
+    onMount(el, close) { closeRef = close; render(el); },
   });
 }
 
 // ---------- Fitness loggen ----------
 const EXERCISES = ['Bankdrukken', 'Squat', 'Deadlift', 'Schouderdrukken', 'Lat pulldown', 'Roeien', 'Bicep curl', 'Triceps pushdown', 'Leg press', 'Pull-ups', 'Dips', 'Lunges'];
-export function gymSheet(prevWorkout) {
-  const last = [...S.get().workouts].reverse().find(w => w.type === 'gym');
-  const w = { title: 'Fitness', exercises: [], min: 60, note: '' };
-  const fromLast = () => { if (last) { w.title = last.title || 'Fitness'; w.exercises = last.exercises.map(e => ({ name: e.name, sets: e.sets.map(s => ({ ...s })) })); } };
-  if (prevWorkout) fromLast();
+const kgTxt = kg => kg ? `${String(kg).replace('.', ',')} kg` : 'eigen gewicht';
+const setsTxt = sets => {
+  const same = sets.every(x => x.reps === sets[0].reps && x.kg === sets[0].kg);
+  return same ? `${sets.length}×${sets[0].reps} · ${kgTxt(sets[0].kg)}` : sets.map(x => `${x.reps}×${x.kg ? String(x.kg).replace('.', ',') : '–'}`).join(', ');
+};
+const blankSets = (n = 3, reps = 10) => Array.from({ length: n }, () => ({ reps, kg: null }));
+// sets voor een oefening: neem de gewichten van vorige keer over, anders het schema
+function setsFor(name, plan) {
+  const prev = S.lastExercise(name);
+  if (plan) return Array.from({ length: plan.sets }, (_, i) => ({ reps: plan.reps, kg: prev?.sets[Math.min(i, prev.sets.length - 1)]?.kg ?? null }));
+  return prev ? prev.sets.map(x => ({ ...x })) : blankSets();
+}
+
+export function gymSheet(opts = {}) {
+  const st = S.get();
+  const last = [...st.workouts].reverse().find(w => w.type === 'gym');
+  const w = { title: 'Fitness', exercises: [], min: 60, routineId: null };
+  const useRoutine = r => { w.title = r.name; w.routineId = r.id; w.exercises = r.exercises.map(e => ({ name: e.name, sets: setsFor(e.name, e) })); };
+  const fromLast = () => { w.title = last.title || 'Fitness'; w.exercises = last.exercises.map(e => ({ name: e.name, sets: e.sets.map(x => ({ ...x })) })); };
+  if (opts.routine) useRoutine(opts.routine);
+  const recs = S.records().lift;
 
   const render = el => {
+    const routines = S.get().routines;
     $('.body', el).innerHTML = `
       <div class="form-group">
         <label class="field"><span>Naam</span><input id="g-t" value="${esc(w.title)}" style="text-align:right" placeholder="Bijv. Push day"></label>
         <label class="field"><span>Duur</span><input id="g-m" type="number" inputmode="numeric" value="${w.min}" style="max-width:80px"><span class="unit">min</span></label>
       </div>
-      ${last && !w.exercises.length ? `<button class="pill-btn full tinted" style="--c:var(--orange);margin-bottom:16px" data-repeat>${icon.repeat} Herhaal vorige training</button>` : ''}
-      ${w.exercises.map((ex, ei) => `
+      ${!w.exercises.length && (routines.length || last) ? `
+        <div class="form-label">Begin snel</div>
+        <div class="chips" style="margin-bottom:18px">
+          ${routines.map(r => `<button class="chip start-chip" data-routine="${r.id}">${icon.dumbbell}${esc(r.name)}</button>`).join('')}
+          ${last ? `<button class="chip start-chip" data-repeat>${icon.repeat}Vorige training</button>` : ''}
+        </div>` : ''}
+      ${w.exercises.map((ex, ei) => {
+        const prev = ex.name && S.lastExercise(ex.name);
+        const pr = recs[ex.name];
+        return `
         <div class="ex">
           <div class="ex-h"><input data-exn="${ei}" value="${esc(ex.name)}" placeholder="Oefening"><button data-exdel="${ei}" aria-label="Verwijder oefening">${icon.trash}</button></div>
-          ${ex.sets.map((s, si) => `<div class="set-row">
-            <span class="i">${si + 1}</span>
-            <label><input data-reps="${ei}.${si}" type="number" inputmode="numeric" value="${s.reps ?? ''}" placeholder="0"><span>x</span></label>
-            <label><input data-kg="${ei}.${si}" type="number" inputmode="decimal" step="0.5" value="${s.kg ?? ''}" placeholder="0"><span>kg</span></label>
-            <button class="x" data-setdel="${ei}.${si}" aria-label="Verwijder set">${icon.x}</button></div>`).join('')}
+          ${prev || pr ? `<div class="ex-prev">${prev ? `<span>Vorige keer (${esc(S.relDay(prev.date).toLowerCase())}): ${esc(setsTxt(prev.sets))}</span>` : ''}${pr ? `<span class="pr">🏆 ${esc(kgTxt(pr.kg))} × ${pr.reps}</span>` : ''}</div>` : ''}
+          ${ex.sets.map((x, si) => {
+            const beat = pr && x.kg && (x.kg > pr.kg || (x.kg === pr.kg && (x.reps || 0) > pr.reps));
+            return `<div class="set-row ${beat ? 'beat' : ''}">
+            <span class="i">${beat ? '🏆' : si + 1}</span>
+            <label><input data-reps="${ei}.${si}" type="number" inputmode="numeric" value="${x.reps ?? ''}" placeholder="0"><span>x</span></label>
+            <label><input data-kg="${ei}.${si}" type="number" inputmode="decimal" step="0.5" value="${x.kg ?? ''}" placeholder="0"><span>kg</span></label>
+            <button class="x" data-setdel="${ei}.${si}" aria-label="Verwijder set">${icon.x}</button></div>`;
+          }).join('')}
           <button class="add-link" data-addset="${ei}">+ Set</button>
-        </div>`).join('')}
+        </div>`;
+      }).join('')}
       <div class="form-label">Oefening toevoegen</div>
       <div class="chips" style="margin-bottom:20px">
         ${EXERCISES.filter(n => !w.exercises.some(e => e.name === n)).map(n => `<button class="chip" data-addex="${esc(n)}" style="font-size:calc(14 * var(--u));height:34px">${esc(n)}</button>`).join('')}
         <button class="chip" data-addex="" style="font-size:calc(14 * var(--u));height:34px;color:var(--blue)">+ Eigen</button>
-      </div>`;
+      </div>
+      ${w.exercises.length && !w.routineId ? `<button class="pill-btn full tinted" style="--c:var(--orange);margin-bottom:12px" data-asroutine>${icon.plus} Bewaar als schema</button>` : ''}`;
     $('#g-t', el).oninput = e => w.title = e.target.value;
     $('#g-m', el).oninput = e => w.min = +e.target.value || 0;
     const rep = $('[data-repeat]', el); if (rep) rep.onclick = () => { fromLast(); render(el); };
-    $$('[data-exn]', el).forEach(i => i.oninput = () => w.exercises[+i.dataset.exn].name = i.value);
-    $$('[data-reps]', el).forEach(i => i.oninput = () => { const [a, b] = i.dataset.reps.split('.'); w.exercises[a].sets[b].reps = i.value === '' ? null : +i.value; });
-    $$('[data-kg]', el).forEach(i => i.oninput = () => { const [a, b] = i.dataset.kg.split('.'); w.exercises[a].sets[b].kg = i.value === '' ? null : +i.value; });
+    $$('[data-routine]', el).forEach(b => b.onclick = () => { useRoutine(S.get().routines.find(r => r.id === b.dataset.routine)); render(el); });
+    $$('[data-exn]', el).forEach(i => { i.oninput = () => w.exercises[+i.dataset.exn].name = i.value; i.onchange = () => render(el); });
+    const num = (i, key) => { const [a, b] = i.dataset[key].split('.'); w.exercises[a].sets[b][key] = i.value === '' ? null : +i.value; };
+    $$('[data-reps]', el).forEach(i => { i.oninput = () => num(i, 'reps'); i.onchange = () => render(el); });
+    $$('[data-kg]', el).forEach(i => { i.oninput = () => num(i, 'kg'); i.onchange = () => render(el); });
     $$('[data-addset]', el).forEach(b => b.onclick = () => { const ex = w.exercises[+b.dataset.addset]; const ls = ex.sets[ex.sets.length - 1]; ex.sets.push(ls ? { ...ls } : { reps: 10, kg: null }); render(el); });
     $$('[data-setdel]', el).forEach(b => b.onclick = () => { const [a, c] = b.dataset.setdel.split('.'); w.exercises[a].sets.splice(c, 1); render(el); });
     $$('[data-exdel]', el).forEach(b => b.onclick = () => { w.exercises.splice(+b.dataset.exdel, 1); render(el); });
     $$('[data-addex]', el).forEach(b => b.onclick = () => {
       const name = b.dataset.addex;
-      const prev = [...S.get().workouts].reverse().flatMap(x => x.exercises || []).find(e => e.name === name && name);
-      w.exercises.push({ name, sets: prev ? prev.sets.map(s => ({ ...s })) : [{ reps: 10, kg: null }, { reps: 10, kg: null }, { reps: 10, kg: null }] });
+      w.exercises.push({ name, sets: name ? setsFor(name) : blankSets() });
       render(el);
       if (!name) $(`[data-exn="${w.exercises.length - 1}"]`, el)?.focus();
     });
+    const asr = $('[data-asroutine]', el); if (asr) asr.onclick = () => {
+      const ex = w.exercises.filter(e => e.name.trim());
+      if (!ex.length) return;
+      const r = { id: S.uid(), name: w.title.trim() || 'Mijn schema', exercises: ex.map(e => ({ name: e.name.trim(), sets: e.sets.length || 3, reps: e.sets[0]?.reps || 10 })) };
+      S.update(s => { s.routines.push(r); });
+      w.routineId = r.id; render(el);
+      toast(`Schema "${r.name}" bewaard`, '📋');
+    };
   };
   sheet({
     title: 'Fitness loggen', right: 'Bewaar', full: true,
     onMount(el) { render(el); },
     onRight() {
-      const exercises = w.exercises.filter(e => e.name.trim()).map(e => ({ name: e.name.trim(), sets: e.sets.filter(s => s.reps) }));
+      const exercises = w.exercises.filter(e => e.name.trim()).map(e => ({ name: e.name.trim(), sets: e.sets.filter(x => x.reps) }));
       if (!exercises.length) { toast('Voeg minstens één oefening toe', '🏋️'); return false; }
-      S.addWorkout({ type: 'gym', title: w.title.trim() || 'Fitness', exercises, min: w.min });
-      toast('Training gelogd. Sterk bezig!', '💪');
+      const draft = { id: '_new', type: 'gym', title: w.title.trim() || 'Fitness', exercises, min: w.min, date: S.today() };
+      const prs = S.newRecords(draft);
+      S.addWorkout({ type: 'gym', title: draft.title, exercises, min: w.min, routineId: w.routineId });
+      if (prs.length) { confetti(); setTimeout(() => toast(`Nieuw record: ${prs.join(', ')}`, '🏆'), 250); }
+      else toast('Training gelogd. Sterk bezig!', '💪');
+    },
+  });
+}
+
+// ---------- Trainingsschema ----------
+export function routineSheet(routine) {
+  const r = routine ? JSON.parse(JSON.stringify(routine)) : { name: '', exercises: [] };
+  let closeRef;
+  const render = el => {
+    $('.body', el).innerHTML = `
+      <div class="form-group"><label class="field"><input id="rt-n" value="${esc(r.name)}" placeholder="Naam, bijv. Push day" autocomplete="off"></label></div>
+      ${r.exercises.length ? `<div class="list" style="margin-bottom:16px">${r.exercises.map((e, i) => `
+        <div class="row static rt-row" style="--inset:16px">
+          <div class="main"><div class="title">${esc(e.name)}</div></div>
+          <label class="mini-num"><input data-rs="${i}" type="number" inputmode="numeric" value="${e.sets}" aria-label="Sets"><span>sets</span></label>
+          <label class="mini-num"><input data-rr="${i}" type="number" inputmode="numeric" value="${e.reps}" aria-label="Herhalingen"><span>x</span></label>
+          <button class="x" data-rdel="${i}" aria-label="Verwijder">${icon.x}</button>
+        </div>`).join('')}</div>` : `<p class="muted center" style="font-size:calc(15 * var(--u));margin:6px 0 16px">Kies hieronder de oefeningen van dit schema.</p>`}
+      <div class="form-label">Oefening toevoegen</div>
+      <div class="chips" style="margin-bottom:20px">
+        ${EXERCISES.filter(n => !r.exercises.some(e => e.name === n)).map(n => `<button class="chip" data-radd="${esc(n)}" style="font-size:calc(14 * var(--u));height:34px">${esc(n)}</button>`).join('')}
+        <label class="chip" style="font-size:calc(14 * var(--u));height:34px;padding:0 10px"><input id="rt-own" placeholder="+ Eigen" style="border:0;background:none;font:inherit;color:var(--label);width:90px;outline:none" enterkeyhint="done"></label>
+      </div>
+      ${routine ? `<button class="pill-btn full tinted" style="--c:var(--red)" data-rtdel>${icon.trash} Verwijder schema</button>` : ''}`;
+    const n = $('#rt-n', el); n.oninput = () => { r.name = n.value; check(el); };
+    $$('[data-rs]', el).forEach(i => i.oninput = () => r.exercises[+i.dataset.rs].sets = Math.max(1, +i.value || 1));
+    $$('[data-rr]', el).forEach(i => i.oninput = () => r.exercises[+i.dataset.rr].reps = Math.max(1, +i.value || 1));
+    $$('[data-rdel]', el).forEach(b => b.onclick = () => { r.exercises.splice(+b.dataset.rdel, 1); render(el); });
+    $$('[data-radd]', el).forEach(b => b.onclick = () => { const p = S.lastExercise(b.dataset.radd); r.exercises.push({ name: b.dataset.radd, sets: p?.sets.length || 3, reps: p?.sets[0]?.reps || 10 }); render(el); });
+    const own = $('#rt-own', el);
+    own.onkeydown = e => { if (e.key === 'Enter' && own.value.trim()) { e.preventDefault(); r.exercises.push({ name: own.value.trim(), sets: 3, reps: 10 }); render(el); } };
+    own.onchange = () => { if (own.value.trim()) { r.exercises.push({ name: own.value.trim(), sets: 3, reps: 10 }); render(el); } };
+    const del = $('[data-rtdel]', el); if (del) del.onclick = () => confirmSheet('Schema verwijderen?', `"${routine.name}" verdwijnt. Je gelogde trainingen blijven bewaard.`, 'Verwijder', () => { closeRef(); S.update(s => { s.routines = s.routines.filter(x => x.id !== routine.id); }); });
+    check(el);
+  };
+  const check = el => { $('[data-sheet=right]', el).disabled = !r.name.trim() || !r.exercises.length; };
+  sheet({
+    title: routine ? 'Schema' : 'Nieuw schema', right: 'Bewaar', full: true,
+    onMount(el, close) { closeRef = close; render(el); if (!routine) setTimeout(() => $('#rt-n', el)?.focus(), 350); },
+    onRight() {
+      if (!r.name.trim() || !r.exercises.length) return false;
+      S.update(s => { if (routine) Object.assign(s.routines.find(x => x.id === routine.id), { name: r.name.trim(), exercises: r.exercises }); else s.routines.push({ id: S.uid(), name: r.name.trim(), exercises: r.exercises }); });
+      toast(routine ? 'Schema bijgewerkt' : 'Schema bewaard', '📋');
     },
   });
 }
@@ -344,8 +482,11 @@ export function runSheet() {
       const km = parseFloat(String(r.km).replace(',', '.'));
       const min = (+r.min || 0) + (+r.sec || 0) / 60;
       if (!km || !min) { toast('Vul afstand en tijd in', '🏃'); return false; }
-      S.addWorkout({ type: 'run', title: 'Hardlopen', km, min: Math.round(min * 10) / 10, note: r.note.trim(), exercises: [] });
-      toast(`${String(km).replace('.', ',')} km gelopen. Lekker!`, '🏃');
+      const run = { id: '_new', type: 'run', title: 'Hardlopen', km, min: Math.round(min * 10) / 10, note: r.note.trim(), exercises: [], date: S.today() };
+      const prs = S.newRecords(run);
+      S.addWorkout({ type: 'run', title: 'Hardlopen', km, min: run.min, note: run.note, exercises: [] });
+      if (prs.length) { confetti(); setTimeout(() => toast(`Nieuw record: ${prs.join(', ')}`, '🏆'), 250); }
+      else toast(`${String(km).replace('.', ',')} km gelopen. Lekker!`, '🏃');
     },
   });
 }

@@ -108,6 +108,7 @@ const fresh = () => {
     subjects: DEFAULT_PROJECTS.map(p => ({ ...p })), // projecten: waar je focustijd naartoe gaat
     deadlines: [],    // {id,subjectId,title,date,done}
     sessions: [],     // {id,subjectId,minutes,date,at}
+    routines: [],     // trainingsschema's {id,name,exercises:[{name,sets,reps}]}
     workouts: [],     // {id,date,type:'gym'|'run',title,exercises:[{name,sets:[{reps,kg}]}],km,min,note}
     city: {
       coins: 3,
@@ -323,7 +324,7 @@ export function toggleDeadline(id) {
 
 // ---------- sport ----------
 export function addWorkout(w) {
-  const wk = { id: uid(), date: today(), ...w };
+  const wk = { id: uid(), date: today(), at: Date.now(), ...w };
   state.workouts.push(wk);
   touch('gym', 40);
   emit({ type: 'workout' });
@@ -335,6 +336,85 @@ export function deleteWorkout(id) {
   touch('gym', -40); save();
 }
 export const workoutsIn = (from, to) => state.workouts.filter(w => w.date >= from && w.date <= to);
+
+// vorige keer dat je deze oefening deed: {date, sets}
+export function lastExercise(name, exceptId) {
+  const n = name.trim().toLowerCase(); if (!n) return null;
+  const ws = state.workouts.filter(w => w.type === 'gym' && w.id !== exceptId).sort((a, b) => b.date.localeCompare(a.date) || (b.at || 0) - (a.at || 0));
+  for (const w of ws) { const e = (w.exercises || []).find(x => x.name.toLowerCase() === n); if (e && e.sets.length) return { date: w.date, sets: e.sets }; }
+  return null;
+}
+// persoonlijke records
+export const paceOf = w => w.min / w.km; // min per km
+export function records(list = state.workouts) {
+  const lift = {};
+  list.filter(w => w.type === 'gym').forEach(w => (w.exercises || []).forEach(e => e.sets.forEach(s => {
+    if (!s.kg || !s.reps) return;
+    const k = e.name, cur = lift[k];
+    if (!cur || s.kg > cur.kg || (s.kg === cur.kg && s.reps > cur.reps)) lift[k] = { name: k, kg: s.kg, reps: s.reps, date: w.date };
+  })));
+  const runs = list.filter(w => w.type === 'run' && w.km && w.min);
+  const best = (arr, f) => arr.reduce((a, w) => (!a || f(w) < f(a) ? w : a), null);
+  return {
+    lift,
+    longest: runs.reduce((a, w) => (!a || w.km > a.km ? w : a), null),
+    pace: best(runs.filter(w => w.km >= 1), paceOf),
+    fiveK: best(runs.filter(w => w.km >= 5), paceOf),
+  };
+}
+// nieuwe records die deze training zou zetten
+export function newRecords(w) {
+  const before = records(state.workouts.filter(x => x.id !== w.id));
+  const after = records([...state.workouts.filter(x => x.id !== w.id), w]);
+  const out = [];
+  for (const [k, r] of Object.entries(after.lift)) {
+    const b = before.lift[k];
+    if (b && (r.kg > b.kg || (r.kg === b.kg && r.reps > b.reps))) out.push(`${k} ${String(r.kg).replace('.', ',')} kg`);
+  }
+  if (w.type === 'run' && before.longest) {
+    if (after.longest === w && w.km > before.longest.km) out.push(`langste loop ${String(w.km).replace('.', ',')} km`);
+    if (before.pace && after.pace === w) out.push('snelste tempo');
+  }
+  return out;
+}
+
+// ---------- deadlines: studieblokjes ----------
+export const blocksOf = dlId => state.items.filter(i => i.deadlineId === dlId);
+const tMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+const tStr = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+export function isFree(date, start, dur) {
+  return !state.items.some(i => i.date === date && i.time && (() => {
+    const s = tMin(i.time), e = i.end ? tMin(i.end) : s + (i.kind === 'event' ? 60 : 30);
+    return s < start + dur && e > start;
+  })());
+}
+// Stel n blokjes voor, verspreid over de dagen tot de deadline, op een vrij moment.
+export function suggestBlocks(dl, n, dur) {
+  const t = today(), now = new Date();
+  const first = now.getHours() < 18 ? t : addDays(t, 1);
+  const last = addDays(dl.date, -1);
+  const days = [];
+  for (let d = first; d <= last; d = addDays(d, 1)) days.push(d);
+  if (!days.length) return [];
+  n = Math.min(n, days.length);
+  const picks = [];
+  for (let i = 0; i < n; i++) picks.push(days[Math.round((days.length - 1) * (n === 1 ? 1 : i / (n - 1)))]);
+  const PREF = [19 * 60, 16 * 60, 14 * 60, 20 * 60, 10 * 60, 11 * 60, 13 * 60, 17 * 60, 9 * 60];
+  return [...new Set(picks)].map(d => {
+    const nowM = d === t ? now.getHours() * 60 + now.getMinutes() + 30 : 0;
+    const start = PREF.find(m => m >= nowM && m + dur <= 23 * 60 && isFree(d, m, dur)) ?? PREF.find(m => m >= nowM) ?? 19 * 60;
+    return { date: d, time: tStr(start), end: tStr(Math.min(start + dur, 23 * 60 + 59)), on: true };
+  });
+}
+export function planBlocks(dl, blocks) {
+  const list = blocks.filter(b => b.on);
+  list.forEach((b, i) => state.items.push({
+    id: uid(), kind: 'task', title: `${dl.title} · blok ${i + 1}/${list.length}`, date: b.date, time: b.time, end: b.end,
+    area: 'study', subjectId: dl.subjectId, done: false, doneAt: null, top: false, deadlineId: dl.id,
+  }));
+  save();
+  return list.length;
+}
 
 // ---------- verval ----------
 // Na 3 dagen niets: gebouw ziet er verwaarloosd uit. Elke 3 dagen extra: één level terug.

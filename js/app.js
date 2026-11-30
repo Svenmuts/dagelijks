@@ -58,7 +58,8 @@ S.subscribe(() => {
 
 // beloningen laten zien
 S.onReward(r => {
-  if (r.type === 'task') flyReward(r.item.top ? '+15' : '+10');
+  if (r.type === 'task') flyReward(r.item?.top ? '+15' : r.item ? '+10' : '+20');
+  else if (r.type === 'workout') flyReward('+40');
   else if (r.type === 'habit') flyReward('+5');
   else if (r.type === 'focus') flyReward('+' + Math.round(r.minutes));
   if (r.type === 'level') toast(`${S.BUILDINGS[r.building].name} is nu level ${r.level}!`, S.BUILDINGS[r.building].emoji);
