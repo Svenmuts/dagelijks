@@ -111,6 +111,7 @@ const fresh = () => {
     timetable: [],    // schoolrooster {id,day(0=ma),start,end,title,room}
     ttSkip: {},       // datum -> [lesId] die uitvalt
     ttOff: [],        // vrije periodes {id,name,from,to}
+    ttEdit: {},       // datum -> {lesId: {start,end,room}} wijziging voor één les
     routines: [],     // trainingsschema's {id,name,exercises:[{name,sets,reps}]}
     workouts: [],     // {id,date,type:'gym'|'run',title,exercises:[{name,sets:[{reps,kg}]}],km,min,note}
     city: {
@@ -250,15 +251,28 @@ export function lessonsOn(d, withCancelled = false) {
   if (!state.timetable.length || isOffDay(d)) return [];
   const w = dow(d), skip = state.ttSkip[d] || [];
   const sid = state.subjects.some(s => s.id === 'school') ? 'school' : null;
-  return state.timetable.filter(l => l.day === w).map(l => ({
-    id: `L:${l.id}:${d}`, lessonId: l.id, lesson: true, kind: 'event', title: l.title, room: l.room || '',
-    date: d, time: l.start, end: l.end, area: 'study', subjectId: sid, done: false, top: false, cancelled: skip.includes(l.id),
-  })).filter(x => withCancelled || !x.cancelled);
+  const ov = state.ttEdit[d] || {};
+  return state.timetable.filter(l => l.day === w).map(l => {
+    const o = ov[l.id] || {};
+    return {
+      id: `L:${l.id}:${d}`, lessonId: l.id, lesson: true, kind: 'event', title: l.title, room: o.room ?? l.room ?? '',
+      date: d, time: o.start || l.start, end: o.end || l.end, area: 'study', subjectId: sid, done: false, top: false,
+      cancelled: skip.includes(l.id), changed: !!ov[l.id],
+    };
+  }).filter(x => withCancelled || !x.cancelled);
 }
 export function findItem(id) {
   if (!id) return null;
   if (id.startsWith('L:')) { const [, lid, d] = id.split(':'); return lessonsOn(d, true).find(x => x.lessonId === lid) || null; }
   return state.items.find(i => i.id === id) || null;
+}
+// één les op één dag aanpassen (tijd en/of lokaal); patch null = terug naar rooster
+export function setLessonOverride(d, lessonId, patch) {
+  const day = state.ttEdit[d] || (state.ttEdit[d] = {});
+  if (patch) day[lessonId] = { ...(day[lessonId] || {}), ...patch };
+  else delete day[lessonId];
+  if (!Object.keys(day).length) delete state.ttEdit[d];
+  save();
 }
 export function toggleLessonSkip(d, lessonId) {
   const arr = state.ttSkip[d] || (state.ttSkip[d] = []);

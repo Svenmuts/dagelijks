@@ -83,7 +83,7 @@ function dayView(t) {
           style="--c:${c};top:${b.s / 60 * HOUR + 13}px;height:${h}px;left:calc(56px + (100% - 60px) * ${b.col / b.cols});width:calc((100% - 60px) / ${b.cols} - 2px)">
           ${b.it.kind === 'task' ? `<button data-toggle="${b.it.id}" aria-label="Afvinken">${checkbox(b.it.done, c)}</button>` : ''}
           <div class="tx"><b>${esc(b.it.title)}</b>${h >= 40 ? `<span>${b.it.cancelled ? 'Valt uit' : `${b.it.time}${b.it.end ? '–' + b.it.end : ''}${b.it.room ? ' · ' + esc(b.it.room) : ''}`}</span>` : ''}</div>
-          ${b.it.lesson ? '' : '<span class="grip" data-grip aria-hidden="true"></span>'}</div>`;
+          ${b.it.cancelled ? '' : '<span class="grip" data-grip aria-hidden="true"></span>'}</div>`;
       }).join('')}
       ${d === t ? `<div class="now" style="top:${nowMin / 60 * HOUR + 12}px"><span>${hhmm(nowMin)}</span></div>` : ''}
     </div>`;
@@ -233,7 +233,7 @@ function bindDrag(tl) {
   tl.addEventListener('touchstart', e => {
     const ev = e.target.closest('.ev');
     if (!ev || e.target.closest('[data-toggle]') || e.touches.length > 1) return;
-    const it = S.get().items.find(i => i.id === ev.dataset.edit); if (!it || !it.time) return;
+    const it = S.findItem(ev.dataset.edit); if (!it || !it.time || it.cancelled) return;
     const s0 = toMin(it.time);
     let e0 = it.end ? toMin(it.end) : s0 + (it.kind === 'event' ? 60 : 30);
     if (e0 <= s0) e0 = s0 + 30;
@@ -275,7 +275,8 @@ function bindDrag(tl) {
     if (ns === s0 && ne === e0) { ev.querySelector('.drag-t')?.remove(); ev.classList.remove('lift'); return; }
     const patch = { time: hhmm(ns) };
     if (it.end || mode === 'resize' || it.kind === 'event') patch.end = hhmm(Math.min(ne, 24 * 60 - 1));
-    S.editItem(it.id, patch);
+    if (it.lesson) S.setLessonOverride(it.date, it.lessonId, { start: patch.time, end: patch.end });
+    else S.editItem(it.id, patch);
     toast(`${it.title}: ${patch.time}${patch.end ? '–' + patch.end : ''}`, mode === 'move' ? '🕑' : '↕️');
   };
   tl.addEventListener('touchend', end);

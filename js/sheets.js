@@ -93,7 +93,7 @@ export function itemSheet({ item, date, kind, time } = {}) {
 function seriesChoice(title, one, all, danger, cb) {
   sheet({
     title, left: 'Annuleer',
-    body: `<p class="muted center" style="margin:0 8px 18px;font-size:calc(15 * var(--u))">Dit is een herhalend item.</p>
+    body: `<p class="muted center" style="margin:0 8px 18px;font-size:calc(15 * var(--u))">${title === 'Les wijzigen' ? 'Dit is een les uit je rooster.' : 'Dit is een herhalend item.'}</p>
       <button class="pill-btn full tinted" data-one style="margin-bottom:10px;${danger ? '--c:var(--red)' : ''}">${esc(one)}</button>
       <button class="pill-btn full ${danger ? '' : 'blue'}" data-all style="${danger ? 'background:var(--red);color:#fff' : ''}">${esc(all)}</button>`,
     onMount(el, close) {
@@ -150,19 +150,48 @@ const EMOJIS = ['💧', '🧘', '📖', '🦷', '🛏️', '🍎', '🚶', '💊
 // ---------- Schoolrooster ----------
 const WEEKDAGEN = ['Maandag', 'Dinsdag', 'Woensdag', 'Donderdag', 'Vrijdag', 'Zaterdag', 'Zondag'];
 function lessonDaySheet(it) {
+  const les = S.get().timetable.find(l => l.id === it.lessonId);
+  const f = { start: it.time, end: it.end, room: it.room || '' };
+  let closeRef;
   sheet({
-    title: it.title, left: 'Sluit',
+    title: it.title, left: 'Sluit', right: 'Bewaar',
     body: `
-      <div class="list info-list" style="margin-bottom:16px">
-        <div class="row static" style="--inset:16px"><div class="main">Wanneer</div><div class="trail">${esc(S.relDay(it.date))} · ${it.time}–${it.end}</div></div>
-        ${it.room ? `<div class="row static" style="--inset:16px"><div class="main">Lokaal</div><div class="trail">${esc(it.room)}</div></div>` : ''}
-        <div class="row static" style="--inset:16px"><div class="main">Uit je rooster</div><div class="trail">Elke ${WEEKDAGEN[S.dow(it.date)].toLowerCase()}</div></div>
+      <p class="muted center" style="margin:0 8px 14px;font-size:calc(15 * var(--u))">${esc(S.relDay(it.date))} · uit je rooster (elke ${WEEKDAGEN[S.dow(it.date)].toLowerCase()})${it.changed ? ' · aangepast' : ''}</p>
+      <div class="form-group">
+        <label class="field"><span>Begin</span><input type="time" id="ld-s" value="${f.start}" step="300"></label>
+        <label class="field"><span>Einde</span><input type="time" id="ld-e" value="${f.end}" step="300"></label>
+        <label class="field"><span>Lokaal</span><input id="ld-r" value="${esc(f.room)}" placeholder="Bijv. B1.12" style="text-align:right" autocomplete="off"></label>
       </div>
-      <button class="pill-btn full tinted" style="--c:${it.cancelled ? 'var(--green)' : 'var(--red)'};margin-bottom:10px" data-skip>${it.cancelled ? 'Les gaat toch door' : 'Deze les valt uit'}</button>
-      <button class="pill-btn full tinted" style="--c:var(--indigo)" data-edit>Les in rooster aanpassen</button>`,
+      ${it.cancelled ? '' : `<button class="pill-btn full tinted" style="--c:var(--red);margin-bottom:10px" data-skip>Deze les valt uit</button>`}
+      ${it.cancelled ? `<button class="pill-btn full tinted" style="--c:var(--green);margin-bottom:10px" data-skip>Les gaat toch door</button>` : ''}
+      ${it.changed ? `<button class="pill-btn full tinted" style="--c:var(--label-2);margin-bottom:10px" data-reset>Terug naar rooster (${les ? `${les.start}–${les.end}${les.room ? ', ' + esc(les.room) : ''}` : ''})</button>` : ''}`,
     onMount(el, close) {
+      closeRef = close;
+      const btn = $('[data-sheet=right]', el);
+      const chk = () => btn.disabled = !f.start || !f.end || f.end <= f.start;
+      $('#ld-s', el).onchange = e => {
+        const old = f.start; f.start = e.target.value;
+        if (old && f.end > old) { f.end = fromM(Math.min(23 * 60 + 59, toM(f.start) + toM(f.end) - toM(old))); $('#ld-e', el).value = f.end; }
+        chk();
+      };
+      $('#ld-e', el).onchange = e => { f.end = e.target.value; chk(); };
+      $('#ld-r', el).oninput = e => f.room = e.target.value;
+      chk();
       $('[data-skip]', el).onclick = () => { close(); S.toggleLessonSkip(it.date, it.lessonId); toast(it.cancelled ? 'Les staat weer in je agenda' : 'Les valt uit', it.cancelled ? '📚' : '🎉'); };
-      $('[data-edit]', el).onclick = () => { close(); setTimeout(() => lessonSheet(S.get().timetable.find(l => l.id === it.lessonId)), 300); };
+      const rs = $('[data-reset]', el); if (rs) rs.onclick = () => { close(); S.setLessonOverride(it.date, it.lessonId, null); toast('Terug naar je rooster', '↩️'); };
+    },
+    onRight() {
+      if (!f.start || !f.end || f.end <= f.start) return false;
+      const patch = { start: f.start, end: f.end, room: f.room.trim() };
+      if (patch.start === it.time && patch.end === it.end && patch.room === (it.room || '')) return;
+      // vraag: alleen deze les of het hele rooster?
+      setTimeout(() => seriesChoice('Les wijzigen', `Alleen ${S.relDay(it.date).toLowerCase()}`, 'Elke week (rooster aanpassen)', false, all => {
+        if (all && les) {
+          S.update(s => { Object.assign(s.timetable.find(l => l.id === les.id), { start: patch.start, end: patch.end, room: patch.room }); });
+          S.setLessonOverride(it.date, it.lessonId, null);
+          toast('Rooster aangepast', '📚');
+        } else { S.setLessonOverride(it.date, it.lessonId, patch); toast(`Alleen ${S.relDay(it.date).toLowerCase()} aangepast`, '✏️'); }
+      }), 320);
     },
   });
 }
