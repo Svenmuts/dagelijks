@@ -4,6 +4,7 @@ import { goalsCard, goalSheet, runPlanCard, runPlanSheet, volumeChart } from '..
 import { esc, icon, segmented, checkbox } from '../ui.js';
 import { itemSheet, subjectSheet, deadlineSheet, gymSheet, runSheet, workoutDetail, habitSheet, routineSheet, blockSheet, lessonSheet, offSheet } from '../sheets.js';
 import { openFocus } from '../focus.js';
+import { stepsCard, stepsSheet, stepGoalSheet } from '../steps.js';
 
 const ui = { tab: 'study', stype: 'gym' };
 
@@ -64,6 +65,7 @@ function study() {
 }
 
 function sport() {
+  if (ui.stype === 'steps') return `${segmented([['gym', 'Fitness'], ['run', 'Hardlopen'], ['steps', 'Stappen']], 'steps', 'stype')}${stepsCard()}`;
   const st = S.get(), t = S.today(), run = ui.stype === 'run', type = run ? 'run' : 'gym';
   const c = run ? 'var(--pink)' : 'var(--orange)';
   const days = S.weekDays(t);
@@ -74,7 +76,7 @@ function sport() {
   const vals = days.map(d => ({ d, v: S.workoutsIn(d, d).filter(w => w.type === type).length }));
   const hist = st.workouts.filter(w => w.type === type).sort((a, b) => b.date.localeCompare(a.date) || 0).slice(0, 15);
   return `
-    ${segmented([['gym', 'Fitness'], ['run', 'Hardlopen']], type, 'stype')}
+    ${segmented([['gym', 'Fitness'], ['run', 'Hardlopen'], ['steps', 'Stappen']], type, 'stype')}
     <button class="big-btn wide mt" data-${run ? 'run' : 'gym'}><span class="ic" style="--c:${c}">${run ? icon.run : icon.dumbbell}</span>${run ? 'Hardlopen loggen' : 'Fitness loggen'}</button>
     ${goalsCard()}
     <div class="stat-grid mt">
@@ -185,6 +187,8 @@ export function render(root) {
     const sseg = t.closest('[data-seg="stype"] [data-segval]'); if (sseg) { ui.stype = sseg.dataset.segval; return render(root); }
     const seg = t.closest('[data-segval]'); if (seg) { ui.tab = seg.dataset.segval; return render(root); }
     if (t.closest('[data-focus]')) return openFocus();
+    const sp = t.closest('[data-steps]'); if (sp) return stepsSheet(sp.dataset.steps);
+    if (t.closest('[data-stepgoal]')) return stepGoalSheet();
     const rc = t.closest('[data-rcat]'); if (rc) { ui.rcat = rc.dataset.rcat; return render(root); }
     const nl = t.closest('[data-newles]'); if (nl) return lessonSheet(null, +nl.dataset.newles, ui.rcat || 'school');
     const ls = t.closest('[data-les]'); if (ls) return lessonSheet(st.timetable.find(x => x.id === ls.dataset.les));

@@ -129,6 +129,7 @@ const fresh = () => {
     ],
     rewardLog: [],    // {id,rewardId,title,emoji,cost,date,at}
     birthdays: [],    // {id,name,month(0-11),day,year?}
+    steps: {},        // datum -> aantal stappen
     runPlan: null,    // hardloopschema {id,kind,start,days}
     lists: [          // lijstjes {id,name,emoji,items:[{id,t,done}]}
       { id: 'boodschappen', name: 'Boodschappen', emoji: '🛒', items: [] },

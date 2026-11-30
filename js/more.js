@@ -1,5 +1,6 @@
 // Zoeken, lijstjes, avond afsluiten, huiswerk, iPhone Agenda (.ics), planning delen en de hardloopgrafiek.
 import * as S from './store.js';
+import { stepsOn, fmtSteps, stepsSheet } from './steps.js';
 import { esc, icon, sheet, toast, checkbox, confirmSheet, $, $$ } from './ui.js';
 import { itemSheet, deadlineSheet } from './sheets.js';
 import { bdaySheet, bdayLine } from './extras.js';
@@ -292,6 +293,7 @@ export function eveningSheet() {
         <div><b>${S.fmtMin(focus)}</b><span>gefocust</span></div>
         <div><b>${hd}/${due.length}</b><span>gewoontes</span></div>
       </div>
+      <div class="list" style="margin-bottom:6px"><button class="row ev-steps" data-evsteps style="--inset:16px"><span class="s-ic">👟</span><div class="main"><div class="title">${stepsOn(d) != null ? fmtSteps(stepsOn(d)) + ' stappen vandaag' : 'Stappen van vandaag invullen'}</div></div>${icon.chev}</button></div>
       <div class="form-label">Nog open (${open.length})</div>
       ${open.length ? `<div class="list">${open.map(i => `<div class="row static cl-row" style="--inset:16px">
         <div class="main"><div class="title">${esc(i.title)}</div>${i.date !== d ? `<div class="sub">${esc(S.relDay(i.date))}</div>` : ''}</div>
@@ -325,6 +327,7 @@ export function eveningSheet() {
       S.addItem(item); draw(el); $('#tmq', el).focus();
     };
     $('[data-evshare]', el).onclick = () => sharePlan([tm]);
+    $('[data-evsteps]', el).onclick = () => stepsSheet(d, () => draw(el));
     $('[data-evdone]', el).onclick = () => { closeRef(); toast('Lekker gewerkt vandaag. Slaap lekker!', '🌙'); };
   };
   sheet({

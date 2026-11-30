@@ -1,4 +1,5 @@
 import * as S from './store.js';
+import { stepsOn, setSteps, parseSteps, fmtSteps } from './steps.js';
 import { esc, sheet, icon, segmented, toast, confirmSheet, checkbox, confetti, $, $$ } from './ui.js';
 import { calItem, calDeadline, homeworkSheet } from './more.js';
 import { workoutSummary } from './polish.js';
@@ -142,6 +143,7 @@ export function checkinSheet(onDone) {
   const data = {
     sleep: prev?.sleep ?? 7.5,
     energy: prev?.energy ?? null,
+    steps: stepsOn(S.addDays(d, -1)),
   };
 
   const render = el => {
@@ -157,7 +159,12 @@ export function checkinSheet(onDone) {
       <div class="energy" style="margin-bottom:20px">
         ${ENERGY.map(([e, l], i) => `<button class="${data.energy === i + 1 ? 'on' : ''}" data-en="${i + 1}" aria-label="${l}">${e}<small>${l}</small></button>`).join('')}
       </div>
+      <div class="form-label">Stappen gisteren <span class="muted" style="font-weight:400">· optioneel</span></div>
+      <div class="st-input ci-steps"><input id="c-steps" inputmode="numeric" pattern="[0-9]*" placeholder="Uit Gezondheid" value="${data.steps != null ? fmtSteps(data.steps) : ''}" aria-label="Stappen gisteren" autocomplete="off" enterkeyhint="done"><span>👟</span></div>
       <button class="pill-btn blue full" data-save style="height:50px;margin-top:4px">Start mijn dag</button>`;
+    const cs = $('#c-steps', el);
+    cs.oninput = () => { const n = parseSteps(cs.value); if (cs.value && n != null) cs.value = fmtSteps(n); };
+    cs.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); cs.blur(); } };
     const r = $('#c-sleep', el);
     r.oninput = () => {
       data.sleep = +r.value;
@@ -167,6 +174,7 @@ export function checkinSheet(onDone) {
     $$('[data-en]', el).forEach(b => b.onclick = () => { data.energy = +b.dataset.en; $$('[data-en]', el).forEach(x => x.classList.toggle('on', x === b)); });
     $('[data-save]', el).onclick = () => {
       S.saveCheckin(d, { sleep: data.sleep, energy: data.energy || 3 });
+      if (cs.value.trim()) setSteps(S.addDays(d, -1), parseSteps(cs.value));
       closeRef();
       toast('Ingecheckt. Fijne dag!', '☀️');
       onDone?.();
