@@ -129,6 +129,7 @@ const fresh = () => {
     ],
     rewardLog: [],    // {id,rewardId,title,emoji,cost,date,at}
     birthdays: [],    // {id,name,month(0-11),day,year?}
+    runPlan: null,    // hardloopschema {id,kind,start,days}
     lists: [          // lijstjes {id,name,emoji,items:[{id,t,done}]}
       { id: 'boodschappen', name: 'Boodschappen', emoji: '🛒', items: [] },
       { id: 'inpak', name: 'Inpaklijst', emoji: '🧳', items: [] },
@@ -402,6 +403,12 @@ export function toggleDeadline(id) {
 export function addWorkout(w) {
   const wk = { id: uid(), date: today(), at: Date.now(), ...w };
   state.workouts.push(wk);
+  // hardloopschema: run van die dag (of de eerstvolgende open run) afvinken
+  if (wk.type === 'run' && state.runPlan) {
+    const open = state.items.filter(i => i.runPlan === state.runPlan.id && !i.done).sort((a, b) => a.date.localeCompare(b.date));
+    const hit = open.find(i => i.date === wk.date) || open.find(i => i.date <= wk.date && diffDays(i.date, wk.date) <= 6) || open.find(i => i.date > wk.date && diffDays(wk.date, i.date) <= 3);
+    if (hit) { hit.done = true; hit.doneAt = Date.now(); }
+  }
   touch('gym', 40);
   emit({ type: 'workout' });
   save();

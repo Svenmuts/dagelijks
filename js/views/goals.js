@@ -1,7 +1,8 @@
 import * as S from '../store.js';
 import { runChart } from '../more.js';
+import { goalsCard, goalSheet, runPlanCard, runPlanSheet, volumeChart } from '../sport.js';
 import { esc, icon, segmented, checkbox } from '../ui.js';
-import { subjectSheet, deadlineSheet, gymSheet, runSheet, workoutDetail, habitSheet, routineSheet, blockSheet, lessonSheet, offSheet } from '../sheets.js';
+import { itemSheet, subjectSheet, deadlineSheet, gymSheet, runSheet, workoutDetail, habitSheet, routineSheet, blockSheet, lessonSheet, offSheet } from '../sheets.js';
 import { openFocus } from '../focus.js';
 
 const ui = { tab: 'study' };
@@ -73,6 +74,7 @@ function sport() {
       <button class="big-btn" data-gym><span class="ic" style="--c:var(--orange)">${icon.dumbbell}</span>Fitness loggen</button>
       <button class="big-btn" data-run><span class="ic" style="--c:var(--pink)">${icon.run}</span>Hardlopen loggen</button>
     </div>
+    ${goalsCard()}
     <div class="stat-grid mt">
       <div class="stat"><div class="top"><span class="k">Trainingen</span></div><div class="v">${wk.length}<small>deze week</small></div></div>
       <div class="stat"><div class="top"><span class="k">Hardgelopen</span></div><div class="v">${km.toLocaleString('nl-NL', { maximumFractionDigits: 1 })}<small>km</small></div></div>
@@ -82,7 +84,9 @@ function sport() {
       <div class="k" style="text-align:right">${gym} x fitness<br>${wk.length - gym} x hardlopen</div></div>
       ${weekBars(vals, 'var(--orange)', t)}
     </section>
+    ${runPlanCard()}
     ${runChart()}
+    ${volumeChart()}
     <div class="section-title">Schema's <button class="link" data-newroutine>Nieuw</button></div>
     ${st.routines.length ? `<div class="list">${st.routines.map(r => `
       <div class="row" data-routine="${r.id}" role="button" tabindex="0">
@@ -195,6 +199,9 @@ export function render(root) {
     if (t.closest('[data-newroutine]')) return routineSheet();
     if (t.closest('[data-gym]')) return gymSheet();
     if (t.closest('[data-run]')) return runSheet();
+    if (t.closest('[data-sportgoal]')) return goalSheet();
+    if (t.closest('[data-runplan]') || t.closest('[data-runplanmenu]')) return runPlanSheet();
+    const ri = t.closest('[data-runitem]'); if (ri) { const it = S.findItem(ri.dataset.runitem); if (it) return itemSheet({ item: it }); }
     const w = t.closest('[data-w]'); if (w) return workoutDetail(st.workouts.find(x => x.id === w.dataset.w));
     if (t.closest('[data-newhabit]')) return habitSheet();
     const h = t.closest('[data-habit]'); if (h) return habitSheet(st.habits.find(x => x.id === h.dataset.habit));

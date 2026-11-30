@@ -4,6 +4,7 @@ import { weekBars } from './goals.js';
 import * as N from '../notify.js';
 import { doExport } from '../ux.js';
 import { bdayListSheet } from '../extras.js';
+import { insightsHtml } from '../sport.js';
 
 const ui = { week: null };
 
@@ -54,6 +55,9 @@ export function render(root) {
       <div class="stat"><span class="ic" style="--c:var(--indigo)">😴</span><div class="v">${avgSleep ? avgSleep.toLocaleString('nl-NL', { maximumFractionDigits: 1 }) : '–'}<small>${avgSleep ? 'uur' : ''}</small></div><div class="k">Gem. slaap</div></div>
       <div class="stat"><span class="ic" style="--c:var(--yellow)">⚡</span><div class="v">${avgEnergy ? avgEnergy.toLocaleString('nl-NL', { maximumFractionDigits: 1 }) : '–'}<small>${avgEnergy ? '/5' : ''}</small></div><div class="k">Gem. energie</div></div>
     </div>
+
+    <div class="section-title">Inzichten</div>
+    ${insightsHtml()}
 
     <div class="section-title">Instellingen</div>
     <div class="list">
