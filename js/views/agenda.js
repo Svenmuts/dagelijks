@@ -15,7 +15,7 @@ const colorOf = it => (it.area === 'study' && it.subjectId && S.subject(it.subje
 
 function hasItems(d) {
   const st = S.get();
-  return st.items.some(i => i.date === d) || st.deadlines.some(x => x.date === d && !x.done);
+  return st.items.some(i => i.date === d) || S.lessonsOn(d).length > 0 || st.deadlines.some(x => x.date === d && !x.done);
 }
 
 // ---------- weekstrip ----------
@@ -54,7 +54,8 @@ function dayView(t) {
   const allDay = its.filter(i => !i.time);
   const dls = st.deadlines.filter(x => x.date === d);
   const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
-  const blocks = layoutBlocks(timed);
+  const blocks = layoutBlocks([...timed, ...S.lessonsOn(d, true).filter(l => l.cancelled)]);
+  const off = S.isOffDay(d);
 
   return `
     <div class="cal-sticky">
@@ -66,7 +67,7 @@ function dayView(t) {
         </div>
       </div>
       ${strip(t)}
-      <div class="cal-date ${ui.dir ? 'fade' : ''}">${cap(S.longDate(d))} ${S.parse(d).getFullYear()}</div>
+      <div class="cal-date ${ui.dir ? 'fade' : ''}">${cap(S.longDate(d))} ${S.parse(d).getFullYear()}${off ? ` · <span class="off">${esc(off.name || 'Vrij')}</span>` : ''}</div>
     ${allDay.length || dls.length ? `<div class="cal-allday"><span class="lbl">hele dag</span><div class="chips-col">
       ${dls.map(x => { const sj = S.subject(x.subjectId); return `<div class="ad ${x.done ? 'done' : ''}" style="--c:var(--red)">🎯 ${esc(x.title)}${sj ? ` · ${esc(sj.name)}` : ''}</div>`; }).join('')}
       ${allDay.map(i => `<div class="ad ${i.done ? 'done' : ''} ${i.kind}" style="--c:${colorOf(i)}" data-edit="${i.id}">
@@ -78,11 +79,11 @@ function dayView(t) {
       ${Array.from({ length: 25 }, (_, h) => `<div class="hr" style="top:${h * HOUR + 12}px"><span ${d === t && Math.abs(nowMin - h * 60) < 12 ? 'class="hide"' : ''}>${String(h % 24).padStart(2, '0')}:00</span></div>`).join('')}
       ${blocks.map(b => {
         const c = colorOf(b.it), h = Math.max(24, (b.e - b.s) / 60 * HOUR - 2);
-        return `<div class="ev ${b.it.kind} ${b.it.done ? 'done' : ''} ${h < 40 ? 'short' : ''} ${S.isRecent(b.it.id) ? 'pop' : ''}" data-edit="${b.it.id}"
+        return `<div class="ev ${b.it.kind} ${b.it.lesson ? 'lesson' : ''} ${b.it.cancelled ? 'cancelled' : ''} ${b.it.done ? 'done' : ''} ${h < 40 ? 'short' : ''} ${S.isRecent(b.it.id) ? 'pop' : ''}" data-edit="${b.it.id}"
           style="--c:${c};top:${b.s / 60 * HOUR + 13}px;height:${h}px;left:calc(56px + (100% - 60px) * ${b.col / b.cols});width:calc((100% - 60px) / ${b.cols} - 2px)">
           ${b.it.kind === 'task' ? `<button data-toggle="${b.it.id}" aria-label="Afvinken">${checkbox(b.it.done, c)}</button>` : ''}
-          <div class="tx"><b>${esc(b.it.title)}</b>${h >= 40 ? `<span>${b.it.time}${b.it.end ? '–' + b.it.end : ''}</span>` : ''}</div>
-          <span class="grip" data-grip aria-hidden="true"></span></div>`;
+          <div class="tx"><b>${esc(b.it.title)}</b>${h >= 40 ? `<span>${b.it.cancelled ? 'Valt uit' : `${b.it.time}${b.it.end ? '–' + b.it.end : ''}${b.it.room ? ' · ' + esc(b.it.room) : ''}`}</span>` : ''}</div>
+          ${b.it.lesson ? '' : '<span class="grip" data-grip aria-hidden="true"></span>'}</div>`;
       }).join('')}
       ${d === t ? `<div class="now" style="top:${nowMin / 60 * HOUR + 12}px"><span>${hhmm(nowMin)}</span></div>` : ''}
     </div>`;
@@ -212,7 +213,7 @@ export function render(root) {
     const pl = tg.closest('[data-plan]');
     if (pl) return planSheet(pl.dataset.plan);
     const ed = tg.closest('[data-edit]');
-    if (ed) { const it = S.get().items.find(i => i.id === ed.dataset.edit); if (it) itemSheet({ item: it }); return; }
+    if (ed) { const it = S.findItem(ed.dataset.edit); if (it) itemSheet({ item: it }); return; }
     // tik op een leeg stuk tijdlijn = nieuwe afspraak op dat uur
     const tl = tg.closest('[data-timeline]');
     if (tl) {

@@ -1,6 +1,6 @@
 import * as S from '../store.js';
 import { esc, icon, segmented, checkbox } from '../ui.js';
-import { subjectSheet, deadlineSheet, gymSheet, runSheet, workoutDetail, habitSheet, routineSheet, blockSheet } from '../sheets.js';
+import { subjectSheet, deadlineSheet, gymSheet, runSheet, workoutDetail, habitSheet, routineSheet, blockSheet, lessonSheet, offSheet } from '../sheets.js';
 import { openFocus } from '../focus.js';
 
 const ui = { tab: 'study' };
@@ -118,6 +118,35 @@ function recordsHtml() {
     <div class="rec-row">${cards.map(c => `<div class="rec" style="--c:${c.c}"><div class="k">${esc(c.k)}</div><div class="v">${c.v}</div><div class="d">${esc(S.shortDate(c.d))}</div></div>`).join('')}</div>`;
 }
 
+const DAGNAMEN = ['Maandag', 'Dinsdag', 'Woensdag', 'Donderdag', 'Vrijdag', 'Zaterdag', 'Zondag'];
+function rooster() {
+  const st = S.get(), t = S.today();
+  const tt = st.timetable;
+  const days = [0, 1, 2, 3, 4, 5, 6].filter(d => d < 5 || tt.some(l => l.day === d));
+  const color = S.subject('school')?.color || 'var(--indigo)';
+  const offs = [...st.ttOff].filter(o => o.to >= t).sort((a, b) => a.from.localeCompare(b.from));
+  const nowOff = S.isOffDay(t);
+  const mins = tt.reduce((a, l) => { const [h1, m1] = l.start.split(':').map(Number), [h2, m2] = l.end.split(':').map(Number); return a + (h2 * 60 + m2 - h1 * 60 - m1); }, 0);
+  return `
+    ${tt.length ? `<p class="foot-note" style="margin:2px 4px 6px">${tt.length} ${tt.length === 1 ? 'les' : 'lessen'} per week · ${S.hours1(mins)} uur. Je rooster staat elke week vanzelf in je agenda.${nowOff ? ` Nu vrij: ${esc(nowOff.name)} 🌴` : ''}</p>`
+      : `<div class="list mt"><div class="empty"><span class="em">🗓️</span>Zet je lessen hier één keer neer. Daarna staan ze elke week vanzelf in je agenda en op Vandaag.</div></div>`}
+    ${days.map(d => {
+      const ls = tt.filter(l => l.day === d).sort((a, b) => a.start.localeCompare(b.start));
+      return `<div class="section-title">${DAGNAMEN[d]} <button class="link" data-newles="${d}">+ Les</button></div>
+        ${ls.length ? `<div class="list">${ls.map(l => `
+          <button class="row les-row" data-les="${l.id}" style="--inset:16px">
+            <span class="les-time">${l.start}<small>${l.end}</small></span>
+            <span class="ev-bar" style="--c:${color}"></span>
+            <div class="main"><div class="title">${esc(l.title)}</div>${l.room ? `<div class="sub">${esc(l.room)}</div>` : ''}</div>${icon.chev}</button>`).join('')}</div>`
+          : `<div class="list"><button class="row empty-row" data-newles="${d}" style="--inset:16px"><div class="main muted">Geen lessen</div></button></div>`}`;
+    }).join('')}
+    <div class="section-title">Vakanties & vrije dagen <button class="link" data-newoff>Nieuw</button></div>
+    ${offs.length ? `<div class="list">${offs.map(o => `
+      <button class="row" data-off="${o.id}" style="--inset:16px"><span class="ic" style="--c:var(--green)">🌴</span>
+        <div class="main"><div class="title">${esc(o.name)}</div><div class="sub">${esc(S.shortDate(o.from))}${o.to !== o.from ? ` t/m ${esc(S.shortDate(o.to))}` : ''}</div></div>${icon.chev}</button>`).join('')}</div>`
+      : `<div class="list"><div class="empty">Geen vakanties gepland. Een losse les die uitvalt zet je uit door erop te tikken in je agenda.</div></div>`}`;
+}
+
 function habits() {
   const st = S.get();
   const DAYS = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
@@ -138,14 +167,18 @@ function habits() {
 
 export function render(root) {
   root.innerHTML = `
-    <header class="head"><div><div class="eyebrow">Focus & sport</div><h1>Doelen</h1></div></header>
-    ${segmented([['study', 'Focus'], ['sport', 'Sport'], ['habits', 'Gewoontes']], ui.tab, 'tab')}
-    ${ui.tab === 'study' ? study() : ui.tab === 'sport' ? sport() : habits()}`;
+    <header class="head"><div><div class="eyebrow">School, focus & sport</div><h1>Doelen</h1></div></header>
+    ${segmented([['study', 'Focus'], ['rooster', 'Rooster'], ['sport', 'Sport'], ['habits', 'Gewoontes']], ui.tab, 'tab')}
+    ${ui.tab === 'study' ? study() : ui.tab === 'rooster' ? rooster() : ui.tab === 'sport' ? sport() : habits()}`;
 
   root.onclick = e => {
     const t = e.target, st = S.get();
     const seg = t.closest('[data-segval]'); if (seg) { ui.tab = seg.dataset.segval; return render(root); }
     if (t.closest('[data-focus]')) return openFocus();
+    const nl = t.closest('[data-newles]'); if (nl) return lessonSheet(null, +nl.dataset.newles);
+    const ls = t.closest('[data-les]'); if (ls) return lessonSheet(st.timetable.find(x => x.id === ls.dataset.les));
+    if (t.closest('[data-newoff]')) return offSheet();
+    const of = t.closest('[data-off]'); if (of) return offSheet(st.ttOff.find(x => x.id === of.dataset.off));
     const dt = t.closest('[data-dltoggle]'); if (dt) { e.stopPropagation(); return S.toggleDeadline(dt.dataset.dltoggle); }
     const bk = t.closest('[data-blocks]'); if (bk) { e.stopPropagation(); return blockSheet(st.deadlines.find(x => x.id === bk.dataset.blocks)); }
     const dl = t.closest('[data-dl]'); if (dl) return deadlineSheet(st.deadlines.find(x => x.id === dl.dataset.dl));

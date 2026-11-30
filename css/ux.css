@@ -237,3 +237,15 @@ html.dark .rec { background: #1C1C1E; box-shadow: none; }
 .quick { row-gap: 0; margin-bottom: 12px; }
 .quick .qprev:empty { display: none; }
 .confirm-no { margin-top: 10px; background: var(--fill) !important; color: var(--label) !important; }
+
+/* ---------- schoolrooster ---------- */
+.ev.cancelled { opacity: .55; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 10%, transparent) 0 6px, transparent 6px 12px) !important; }
+.ev.cancelled b { text-decoration: line-through; }
+.cal-date .off { color: var(--green); font-weight: 600; }
+.les-row { gap: 10px; }
+.les-time { flex-shrink: 0; width: calc(46 * var(--u)); display: flex; flex-direction: column; font-size: calc(15 * var(--u)); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.les-time small { font-size: calc(13 * var(--u)); font-weight: 400; color: var(--label-2); }
+.les-row .ev-bar { align-self: stretch; }
+.empty-row { min-height: 44px; }
+.seg button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 2px; padding-right: 2px; }
+.info-list .row .main { flex: 0 0 auto; } .info-list .row .trail { flex-shrink: 1; min-width: 0; text-align: right; justify-content: flex-end; flex: 1; }

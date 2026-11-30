@@ -108,6 +108,9 @@ const fresh = () => {
     subjects: DEFAULT_PROJECTS.map(p => ({ ...p })), // projecten: waar je focustijd naartoe gaat
     deadlines: [],    // {id,subjectId,title,date,done}
     sessions: [],     // {id,subjectId,minutes,date,at}
+    timetable: [],    // schoolrooster {id,day(0=ma),start,end,title,room}
+    ttSkip: {},       // datum -> [lesId] die uitvalt
+    ttOff: [],        // vrije periodes {id,name,from,to}
     routines: [],     // trainingsschema's {id,name,exercises:[{name,sets,reps}]}
     workouts: [],     // {id,date,type:'gym'|'run',title,exercises:[{name,sets:[{reps,kg}]}],km,min,note}
     city: {
@@ -240,8 +243,33 @@ export function toggleItem(id) {
   checkDayComplete(it.date || today());
   save();
 }
-export const itemsOn = d => state.items.filter(i => i.date === d)
-  .sort((a, b) => (a.kind === 'event' ? 0 : 1) - (b.kind === 'event' ? 0 : 1) || (a.time || '99').localeCompare(b.time || '99') || a.done - b.done);
+// ---------- schoolrooster ----------
+// Lessen worden niet opgeslagen als items, maar elke dag uit het rooster afgeleid.
+export const isOffDay = d => state.ttOff.find(o => d >= o.from && d <= o.to) || null;
+export function lessonsOn(d, withCancelled = false) {
+  if (!state.timetable.length || isOffDay(d)) return [];
+  const w = dow(d), skip = state.ttSkip[d] || [];
+  const sid = state.subjects.some(s => s.id === 'school') ? 'school' : null;
+  return state.timetable.filter(l => l.day === w).map(l => ({
+    id: `L:${l.id}:${d}`, lessonId: l.id, lesson: true, kind: 'event', title: l.title, room: l.room || '',
+    date: d, time: l.start, end: l.end, area: 'study', subjectId: sid, done: false, top: false, cancelled: skip.includes(l.id),
+  })).filter(x => withCancelled || !x.cancelled);
+}
+export function findItem(id) {
+  if (!id) return null;
+  if (id.startsWith('L:')) { const [, lid, d] = id.split(':'); return lessonsOn(d, true).find(x => x.lessonId === lid) || null; }
+  return state.items.find(i => i.id === id) || null;
+}
+export function toggleLessonSkip(d, lessonId) {
+  const arr = state.ttSkip[d] || (state.ttSkip[d] = []);
+  const i = arr.indexOf(lessonId);
+  if (i >= 0) arr.splice(i, 1); else arr.push(lessonId);
+  if (!arr.length) delete state.ttSkip[d];
+  save();
+}
+const byTime = (a, b) => (a.kind === 'event' ? 0 : 1) - (b.kind === 'event' ? 0 : 1) || (a.time || '99').localeCompare(b.time || '99') || a.done - b.done;
+export const itemsOn = d => [...state.items.filter(i => i.date === d), ...lessonsOn(d)]
+  .sort(byTime);
 export const undated = () => state.items.filter(i => !i.date && !i.done);
 export const overdue = () => state.items.filter(i => i.kind === 'task' && !i.done && !i.seriesId && i.date && i.date < today());
 
@@ -387,7 +415,7 @@ export const blocksOf = dlId => state.items.filter(i => i.deadlineId === dlId);
 const tMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 const tStr = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 export function isFree(date, start, dur) {
-  return !state.items.some(i => i.date === date && i.time && (() => {
+  return ![...state.items.filter(i => i.date === date), ...lessonsOn(date)].some(i => i.time && (() => {
     const s = tMin(i.time), e = i.end ? tMin(i.end) : s + (i.kind === 'event' ? 60 : 30);
     return s < start + dur && e > start;
   })());

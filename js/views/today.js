@@ -22,7 +22,8 @@ export function itemRow(it, opts = {}) {
     it.kind === 'event' && it.time ? `${it.time}${it.end ? '–' + it.end : ''}` : (it.time ? it.time : ''),
     opts.showDate && it.date ? S.relDay(it.date) : '',
     isOver && !opts.showDate ? `Te laat · ${S.relDay(it.date)}` : '',
-    subj ? subj.name : '',
+    it.room ? it.room : '',
+    subj && !it.lesson ? subj.name : '',
     it.seriesId ? '🔁' : '',
   ].filter(Boolean).join(' · ');
   let html;
@@ -30,13 +31,13 @@ export function itemRow(it, opts = {}) {
     html = `<button class="row" data-edit="${it.id}" style="--inset:16px">
       <span class="ev-bar" style="--c:${a.color}"></span>
       <div class="main"><div class="title">${esc(it.title)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>
-      <span class="tag" style="--c:${a.color}">Afspraak</span></button>`;
+      <span class="tag" style="--c:${a.color}">${it.lesson ? 'Les' : 'Afspraak'}</span></button>`;
   } else html = `<div class="row ${it.done ? 'done' : ''} ${isOver ? 'overdue' : ''} ${S.isRecent(it.id) ? 'pop' : ''}" data-edit="${it.id}" role="button" tabindex="0">
     <button data-toggle="${it.id}" aria-label="${it.done ? 'Markeer als open' : 'Afvinken'}">${checkbox(it.done, a.color)}</button>
     <div class="main"><div class="title">${esc(it.title)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>
     <span class="dot" style="--c:${a.color}"></span>
   </div>`;
-  return opts.swipe === false ? html : swipeWrap(it, html);
+  return opts.swipe === false || it.lesson ? html : swipeWrap(it, html);
 }
 
 const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
@@ -171,7 +172,7 @@ export function render(root) {
     if (hb) return S.toggleHabit(d, hb.dataset.habit);
     if (t.closest('[data-newhabit]')) return habitSheet();
     const ed = t.closest('[data-edit]');
-    if (ed) { const it = st.items.find(i => i.id === ed.dataset.edit); if (it) itemSheet({ item: it }); }
+    if (ed) { const it = S.findItem(ed.dataset.edit); if (it) itemSheet({ item: it }); }
   };
   // lang indrukken op een gewoonte = bewerken
   root.querySelectorAll('[data-habit]').forEach(b => {

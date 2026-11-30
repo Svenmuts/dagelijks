@@ -29,7 +29,7 @@ export function reminderTick() {
   const now = new Date(), d = S.today();
   const hm = n => `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`;
   const soon = new Date(now.getTime() + 15 * 60000);
-  st.items.filter(i => i.date === d && i.time && !i.done).forEach(i => {
+  S.itemsOn(d).filter(i => i.time && !i.done).forEach(i => {
     const key = i.id + i.time;
     if (sent.has(key)) return;
     if (i.time > hm(now) && i.time <= hm(soon)) {

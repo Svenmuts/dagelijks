@@ -8,6 +8,7 @@ const subjectOptions = sel => S.get().subjects.map(s => `<option value="${s.id}"
 
 // ---------- Taak / afspraak toevoegen of bewerken ----------
 export function itemSheet({ item, date, kind, time } = {}) {
+  if (item?.lesson) return lessonDaySheet(item);
   const st = S.get();
   const it = item ? { ...item } : { kind: kind || 'task', title: '', date: date === undefined ? S.today() : date, time: time || null, end: time ? `${String(Math.min(23, +time.slice(0, 2) + 1)).padStart(2, '0')}:${time.slice(3)}` : null, area: 'plan', subjectId: null };
   const t = S.today();
@@ -146,6 +147,98 @@ export function checkinSheet(onDone) {
 
 // ---------- Gewoonte ----------
 const EMOJIS = ['💧', '🧘', '📖', '🦷', '🛏️', '🍎', '🚶', '💊', '🧹', '📵', '🎧', '✍️', '🌅', '🥗', '💪', '🎸'];
+// ---------- Schoolrooster ----------
+const WEEKDAGEN = ['Maandag', 'Dinsdag', 'Woensdag', 'Donderdag', 'Vrijdag', 'Zaterdag', 'Zondag'];
+function lessonDaySheet(it) {
+  sheet({
+    title: it.title, left: 'Sluit',
+    body: `
+      <div class="list info-list" style="margin-bottom:16px">
+        <div class="row static" style="--inset:16px"><div class="main">Wanneer</div><div class="trail">${esc(S.relDay(it.date))} · ${it.time}–${it.end}</div></div>
+        ${it.room ? `<div class="row static" style="--inset:16px"><div class="main">Lokaal</div><div class="trail">${esc(it.room)}</div></div>` : ''}
+        <div class="row static" style="--inset:16px"><div class="main">Uit je rooster</div><div class="trail">Elke ${WEEKDAGEN[S.dow(it.date)].toLowerCase()}</div></div>
+      </div>
+      <button class="pill-btn full tinted" style="--c:${it.cancelled ? 'var(--green)' : 'var(--red)'};margin-bottom:10px" data-skip>${it.cancelled ? 'Les gaat toch door' : 'Deze les valt uit'}</button>
+      <button class="pill-btn full tinted" style="--c:var(--indigo)" data-edit>Les in rooster aanpassen</button>`,
+    onMount(el, close) {
+      $('[data-skip]', el).onclick = () => { close(); S.toggleLessonSkip(it.date, it.lessonId); toast(it.cancelled ? 'Les staat weer in je agenda' : 'Les valt uit', it.cancelled ? '📚' : '🎉'); };
+      $('[data-edit]', el).onclick = () => { close(); setTimeout(() => lessonSheet(S.get().timetable.find(l => l.id === it.lessonId)), 300); };
+    },
+  });
+}
+export function lessonSheet(les, day = 0) {
+  const l = les ? { ...les } : { title: '', room: '', day, start: '08:30', end: '10:00' };
+  let closeRef;
+  sheet({
+    title: les ? 'Les' : 'Nieuwe les', right: 'Bewaar',
+    body: `
+      <div class="form-group">
+        <label class="field"><input id="l-t" value="${esc(l.title)}" placeholder="Vak, bijv. Geluid" autocomplete="off"></label>
+        <label class="field"><input id="l-r" value="${esc(l.room)}" placeholder="Lokaal (optioneel)" autocomplete="off"></label>
+      </div>
+      <div class="form-group">
+        <label class="field"><span>Dag</span><select id="l-d">${WEEKDAGEN.map((n, i) => `<option value="${i}" ${i === l.day ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label class="field"><span>Begin</span><input type="time" id="l-s" value="${l.start}" step="300"></label>
+        <label class="field"><span>Einde</span><input type="time" id="l-e" value="${l.end}" step="300"></label>
+      </div>
+      <p class="foot-note">Deze les staat vanaf nu elke week in je agenda, behalve in vrije periodes.</p>
+      ${les ? `<button class="pill-btn full tinted mt" style="--c:var(--red)" data-del>${icon.trash} Verwijder les</button>` : ''}`,
+    onMount(el, close) {
+      closeRef = close;
+      const btn = $('[data-sheet=right]', el);
+      const chk = () => btn.disabled = !l.title.trim() || !l.start || !l.end || l.end <= l.start;
+      $('#l-t', el).oninput = e => { l.title = e.target.value; chk(); };
+      $('#l-r', el).oninput = e => l.room = e.target.value;
+      $('#l-d', el).onchange = e => l.day = +e.target.value;
+      $('#l-s', el).onchange = e => {
+        const old = l.start; l.start = e.target.value;
+        if (old && l.end > old) { const dur = toM(l.end) - toM(old); l.end = fromM(Math.min(23 * 60 + 59, toM(l.start) + dur)); $('#l-e', el).value = l.end; }
+        chk();
+      };
+      $('#l-e', el).onchange = e => { l.end = e.target.value; chk(); };
+      chk();
+      const del = $('[data-del]', el); if (del) del.onclick = () => confirmSheet('Les verwijderen?', `Weet je zeker dat je “${les.title}” op ${WEEKDAGEN[les.day].toLowerCase()} uit je rooster wilt halen?`, 'Verwijder', () => { closeRef(); S.update(s => { s.timetable = s.timetable.filter(x => x.id !== les.id); }); toast('Les verwijderd', '🗑️'); });
+      if (!les) setTimeout(() => $('#l-t', el).focus(), 350);
+    },
+    onRight() {
+      if (!l.title.trim() || l.end <= l.start) return false;
+      const data = { title: l.title.trim(), room: l.room.trim(), day: l.day, start: l.start, end: l.end };
+      S.update(s => { if (les) Object.assign(s.timetable.find(x => x.id === les.id), data); else s.timetable.push({ id: S.uid(), ...data }); });
+      toast(les ? 'Les bijgewerkt' : 'Les toegevoegd aan je rooster', '📚');
+    },
+  });
+}
+const toM = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+const fromM = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+export function offSheet(off) {
+  const o = off ? { ...off } : { name: '', from: S.today(), to: S.addDays(S.today(), 6) };
+  let closeRef;
+  sheet({
+    title: off ? 'Vrije periode' : 'Vakantie of vrije dag', right: 'Bewaar',
+    body: `
+      <div class="form-group">
+        <label class="field"><input id="o-n" value="${esc(o.name)}" placeholder="Naam, bijv. Kerstvakantie" autocomplete="off"></label>
+        <label class="field"><span>Van</span><input type="date" id="o-f" value="${o.from}"></label>
+        <label class="field"><span>Tot en met</span><input type="date" id="o-t" value="${o.to}"></label>
+      </div>
+      <p class="foot-note">In deze periode staan er geen lessen in je agenda.</p>
+      ${off ? `<button class="pill-btn full tinted mt" style="--c:var(--red)" data-del>${icon.trash} Verwijder</button>` : ''}`,
+    onMount(el, close) {
+      closeRef = close;
+      $('#o-n', el).oninput = e => o.name = e.target.value;
+      $('#o-f', el).onchange = e => { o.from = e.target.value || o.from; if (o.to < o.from) { o.to = o.from; $('#o-t', el).value = o.to; } };
+      $('#o-t', el).onchange = e => { o.to = e.target.value || o.to; };
+      const del = $('[data-del]', el); if (del) del.onclick = () => confirmSheet('Vrije periode verwijderen?', `Weet je zeker dat je “${off.name || 'deze periode'}” wilt verwijderen? Je lessen staan dan weer in de agenda.`, 'Verwijder', () => { closeRef(); S.update(s => { s.ttOff = s.ttOff.filter(x => x.id !== off.id); }); });
+    },
+    onRight() {
+      if (o.to < o.from) { toast('De einddatum ligt voor de begindatum', '⚠️'); return false; }
+      const data = { name: o.name.trim() || 'Vrij', from: o.from, to: o.to };
+      S.update(s => { if (off) Object.assign(s.ttOff.find(x => x.id === off.id), data); else s.ttOff.push({ id: S.uid(), ...data }); });
+      toast(off ? 'Bijgewerkt' : 'Vrije periode toegevoegd', '🌴');
+    },
+  });
+}
+
 export function habitSheet(habit) {
   const h = habit ? { ...habit, days: [...habit.days] } : { title: '', emoji: '✨', days: [0, 1, 2, 3, 4, 5, 6] };
   const render = el => {
