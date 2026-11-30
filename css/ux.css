@@ -573,3 +573,4 @@ html.dark .day-pick button:not(.on) { background: #1C1C1E; }
 .ev-size::after { content: ""; position: absolute; right: 8px; bottom: 9px; width: 10px; height: 10px; border-right: 2.5px solid var(--c); border-bottom: 2.5px solid var(--c); border-radius: 0 0 4px 0; opacity: .6; }
 .ev.dragging .ev-move svg { background: var(--c); color: #fff; }
 .ev.done .ev-move, .ev.done .ev-size { opacity: .5; }
+.big-btn.wide { width: 100%; flex-direction: row; align-items: center; justify-content: center; gap: 12px; min-height: 60px; }

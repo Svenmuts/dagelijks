@@ -5,7 +5,7 @@ import { esc, icon, segmented, checkbox } from '../ui.js';
 import { itemSheet, subjectSheet, deadlineSheet, gymSheet, runSheet, workoutDetail, habitSheet, routineSheet, blockSheet, lessonSheet, offSheet } from '../sheets.js';
 import { openFocus } from '../focus.js';
 
-const ui = { tab: 'study' };
+const ui = { tab: 'study', stype: 'gym' };
 
 export function weekBars(values, color, today) {
   const max = Math.max(...values.map(v => v.v), 1);
@@ -62,61 +62,60 @@ function study() {
 }
 
 function sport() {
-  const st = S.get(), t = S.today();
+  const st = S.get(), t = S.today(), run = ui.stype === 'run', type = run ? 'run' : 'gym';
+  const c = run ? 'var(--pink)' : 'var(--orange)';
   const days = S.weekDays(t);
-  const wk = S.workoutsIn(days[0], days[6]);
-  const km = wk.filter(w => w.type === 'run').reduce((a, w) => a + w.km, 0);
-  const gym = wk.filter(w => w.type === 'gym').length;
-  const vals = days.map(d => ({ d, v: S.workoutsIn(d, d).length }));
-  const hist = [...st.workouts].sort((a, b) => b.date.localeCompare(a.date) || 0).slice(0, 15);
+  const wk = S.workoutsIn(days[0], days[6]).filter(w => w.type === type);
+  const km = wk.reduce((a, w) => a + (+w.km || 0), 0);
+  const min = wk.reduce((a, w) => a + (+w.min || 0), 0);
+  const sets = wk.reduce((a, w) => a + (w.exercises || []).reduce((x, e) => x + e.sets.length, 0), 0);
+  const vals = days.map(d => ({ d, v: S.workoutsIn(d, d).filter(w => w.type === type).length }));
+  const hist = st.workouts.filter(w => w.type === type).sort((a, b) => b.date.localeCompare(a.date) || 0).slice(0, 15);
   return `
-    <div class="btn-row">
-      <button class="big-btn" data-gym><span class="ic" style="--c:var(--orange)">${icon.dumbbell}</span>Fitness loggen</button>
-      <button class="big-btn" data-run><span class="ic" style="--c:var(--pink)">${icon.run}</span>Hardlopen loggen</button>
-    </div>
+    ${segmented([['gym', 'Fitness'], ['run', 'Hardlopen']], type, 'stype')}
+    <button class="big-btn wide mt" data-${run ? 'run' : 'gym'}><span class="ic" style="--c:${c}">${run ? icon.run : icon.dumbbell}</span>${run ? 'Hardlopen loggen' : 'Fitness loggen'}</button>
     ${goalsCard()}
     <div class="stat-grid mt">
-      <div class="stat"><div class="top"><span class="k">Trainingen</span></div><div class="v">${wk.length}<small>deze week</small></div></div>
-      <div class="stat"><div class="top"><span class="k">Hardgelopen</span></div><div class="v">${km.toLocaleString('nl-NL', { maximumFractionDigits: 1 })}<small>km</small></div></div>
+      ${run ? `<div class="stat"><div class="top"><span class="k">Runs</span></div><div class="v">${wk.length}<small>deze week</small></div></div>
+      <div class="stat"><div class="top"><span class="k">Afstand</span></div><div class="v">${km.toLocaleString('nl-NL', { maximumFractionDigits: 1 })}<small>km${min ? ' · ' + S.fmtMin(min) : ''}</small></div></div>`
+      : `<div class="stat"><div class="top"><span class="k">Trainingen</span></div><div class="v">${wk.length}<small>deze week</small></div></div>
+      <div class="stat"><div class="top"><span class="k">Sets</span></div><div class="v">${sets}<small>deze week</small></div></div>`}
     </div>
     <section class="card mt">
-      <div class="chart-head"><div><div class="k">Actieve dagen</div><div class="big">${vals.filter(v => v.v).length}<small> / 7</small></div></div>
-      <div class="k" style="text-align:right">${gym} x fitness<br>${wk.length - gym} x hardlopen</div></div>
-      ${weekBars(vals, 'var(--orange)', t)}
+      <div class="chart-head"><div><div class="k">${run ? 'Hardgelopen' : 'Getraind'} deze week</div><div class="big">${vals.filter(v => v.v).length}<small> / 7 dagen</small></div></div></div>
+      ${weekBars(vals, c, t)}
     </section>
-    ${runPlanCard()}
-    ${runChart()}
-    ${volumeChart()}
+    ${run ? `${runPlanCard()}${runChart()}` : `${volumeChart()}
     <div class="section-title">Schema's <button class="link" data-newroutine>Nieuw</button></div>
     ${st.routines.length ? `<div class="list">${st.routines.map(r => `
       <div class="row" data-routine="${r.id}" role="button" tabindex="0">
         <span class="ic" style="--c:var(--orange)">${icon.dumbbell}</span>
         <div class="main"><div class="title">${esc(r.name)}</div><div class="sub">${r.exercises.length} oefening${r.exercises.length === 1 ? '' : 'en'} · ${esc(r.exercises.map(e => e.name).join(', '))}</div></div>
         <button class="pill-btn tinted go-sm" style="--c:var(--orange)" data-startroutine="${r.id}">Start</button></div>`).join('')}</div>`
-      : `<div class="list"><button class="row" data-newroutine style="--inset:16px"><div class="main"><div class="title">Maak je eerste schema</div><div class="sub">Bijv. Push, Pull, Legs. Daarna start je een training met één tik.</div></div>${icon.chev}</button></div>`}
+      : `<div class="list"><button class="row" data-newroutine style="--inset:16px"><div class="main"><div class="title">Maak je eerste schema</div><div class="sub">Bijv. Push, Pull, Legs. Daarna start je een training met één tik.</div></div>${icon.chev}</button></div>`}`}
 
-    ${recordsHtml()}
+    ${recordsHtml(type)}
 
     <div class="section-title">Geschiedenis</div>
     ${hist.length ? `<div class="list">${hist.map(w => `
       <button class="row" data-w="${w.id}">
-        <span class="ic" style="--c:${w.type === 'run' ? 'var(--pink)' : 'var(--orange)'}">${w.type === 'run' ? icon.run : icon.dumbbell}</span>
+        <span class="ic" style="--c:${c}">${run ? icon.run : icon.dumbbell}</span>
         <div class="main"><div class="title">${esc(w.title)}</div>
-        <div class="sub">${w.type === 'run' ? `${String(w.km).replace('.', ',')} km · ${S.fmtMin(w.min)}` : `${w.exercises.length} oefening${w.exercises.length === 1 ? '' : 'en'} · ${(n => n + (n === 1 ? ' set' : ' sets'))(w.exercises.reduce((a, e) => a + e.sets.length, 0))}`}</div></div>
+        <div class="sub">${run ? `${String(w.km).replace('.', ',')} km · ${S.fmtMin(w.min)}` : `${w.exercises.length} oefening${w.exercises.length === 1 ? '' : 'en'} · ${(n => n + (n === 1 ? ' set' : ' sets'))(w.exercises.reduce((a, e) => a + e.sets.length, 0))}`}</div></div>
         <span class="trail">${S.relDay(w.date)} ${icon.chev}</span></button>`).join('')}</div>`
-      : `<div class="list"><div class="empty"><span class="em">👟</span>Nog geen trainingen. Log je eerste en zie hier je voortgang.</div></div>`}`;
+      : `<div class="list"><div class="empty"><span class="em">${run ? '👟' : '🏋️'}</span>Nog geen ${run ? 'runs' : 'trainingen'}. Log je eerste en zie hier je voortgang.</div></div>`}`;
 }
 
 const nl = n => String(Math.round(n * 10) / 10).replace('.', ',');
 const paceTxt = p => `${Math.floor(p)}:${String(Math.round((p % 1) * 60) % 60).padStart(2, '0')}`;
-function recordsHtml() {
+function recordsHtml(type) {
   const r = S.records();
   const lifts = Object.values(r.lift).sort((a, b) => b.kg - a.kg).slice(0, 6);
   const cards = [
-    ...lifts.map(l => ({ k: l.name, v: `${nl(l.kg)}<small>kg × ${l.reps}</small>`, d: l.date, c: 'var(--orange)' })),
-    r.longest && { k: 'Langste loop', v: `${nl(r.longest.km)}<small>km</small>`, d: r.longest.date, c: 'var(--pink)' },
-    r.pace && { k: 'Snelste tempo', v: `${paceTxt(S.paceOf(r.pace))}<small>/km</small>`, d: r.pace.date, c: 'var(--pink)' },
-    r.fiveK && { k: '5 km', v: `${paceTxt(S.paceOf(r.fiveK) * 5)}<small>min</small>`, d: r.fiveK.date, c: 'var(--pink)' },
+    ...(type === 'run' ? [] : lifts).map(l => ({ k: l.name, v: `${nl(l.kg)}<small>kg × ${l.reps}</small>`, d: l.date, c: 'var(--orange)' })),
+    type !== 'gym' && r.longest && { k: 'Langste loop', v: `${nl(r.longest.km)}<small>km</small>`, d: r.longest.date, c: 'var(--pink)' },
+    type !== 'gym' && r.pace && { k: 'Snelste tempo', v: `${paceTxt(S.paceOf(r.pace))}<small>/km</small>`, d: r.pace.date, c: 'var(--pink)' },
+    type !== 'gym' && r.fiveK && { k: '5 km', v: `${paceTxt(S.paceOf(r.fiveK) * 5)}<small>min</small>`, d: r.fiveK.date, c: 'var(--pink)' },
   ].filter(Boolean);
   if (!cards.length) return '';
   return `<div class="section-title">Records 🏆</div>
@@ -181,6 +180,7 @@ export function render(root) {
 
   root.onclick = e => {
     const t = e.target, st = S.get();
+    const sseg = t.closest('[data-seg="stype"] [data-segval]'); if (sseg) { ui.stype = sseg.dataset.segval; return render(root); }
     const seg = t.closest('[data-segval]'); if (seg) { ui.tab = seg.dataset.segval; return render(root); }
     if (t.closest('[data-focus]')) return openFocus();
     const rc = t.closest('[data-rcat]'); if (rc) { ui.rcat = rc.dataset.rcat; return render(root); }
