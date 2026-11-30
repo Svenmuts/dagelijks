@@ -2,7 +2,8 @@ import * as S from '../store.js';
 import { esc, icon, checkbox, ring } from '../ui.js';
 import { itemSheet, checkinSheet, habitSheet, deadlineSheet, blockSheet } from '../sheets.js';
 import { openFocus } from '../focus.js';
-import { swipeWrap, bindSwipe, quickBar, bindQuick, toggleWithUndo } from '../ux.js';
+import { swipeWrap, bindSwipe, quickBar, bindQuick, toggleWithUndo, doExport, backupDue } from '../ux.js';
+import { showLater } from './agenda.js';
 
 const ENERGY = ['', '😴', '🥱', '🙂', '😊', '⚡'];
 // De ochtend-check-in kan alleen tot 11:00.
@@ -63,6 +64,7 @@ function nowNext(d, tasks) {
     const step = tasks.find(i => !i.done && !i.time);
     if (step) parts.push(rowOf('Volgende', step, 'Begin klein, 5 minuten is genoeg'));
   }
+  nowNext.shown = [cur, next].filter(Boolean).map(i => i.id);
   return parts.length ? `<section class="nownext glass">${parts.join('')}</section>` : '';
 }
 
@@ -99,6 +101,11 @@ export function render(root) {
   const totalAll = ds.total + habits.length;
   const doneAll = ds.done + hDone;
   const pct = totalAll ? doneAll / totalAll : 0;
+  const nn = nowNext(d, [...late, ...tasks]);
+  const nm = new Date().getHours() * 60 + new Date().getMinutes();
+  // afspraken die al voorbij zijn of al in Nu/Straks staan niet nog eens tonen
+  const restEvents = events.filter(e => !nowNext.shown.includes(e.id) && !(e.time && endMin(e) <= nm));
+  const laterN = S.undated().filter(i => !i.done).length;
 
   root.innerHTML = `
     <header class="head">
@@ -120,12 +127,12 @@ export function render(root) {
         <div class="stats">
           <div class="mini"><div class="k">Slaap</div><div class="v">${ci ? String(ci.sleep).replace('.', ',') + ' uur' : '–'}</div></div>
           <div class="mini"><div class="k">Energie</div><div class="v">${ci ? ENERGY[ci.energy] || '🙂' : '–'}</div></div>
-          <div class="mini"><div class="k">Gedaan</div><div class="v">${doneAll}/${totalAll}</div></div>
+          <div class="mini"><div class="k">Taken</div><div class="v">${ds.done}/${ds.total}</div></div>
           <div class="mini"><div class="k">Focus</div><div class="v">${S.fmtMin(studied)}</div></div>
         </div>
       </section>`}
 
-    ${nowNext(d, [...late, ...tasks])}
+    ${nn}
     ${countdown(d)}
 
     <div class="section-title">Gewoontes ${ds.complete ? '<small>Dag voltooid 🎉</small>' : habits.length ? `<small>${hDone}/${habits.length}</small>` : ''}</div>
@@ -141,9 +148,9 @@ export function render(root) {
       <span class="go">${st.focus ? 'Open' : 'Start'}</span>
     </button>
 
-    ${events.length ? `
-      <div class="section-title">Afspraken</div>
-      <div class="list">${events.map(e => itemRow(e)).join('')}</div>` : ''}
+    ${restEvents.length ? `
+      <div class="section-title">${nowNext.shown.length ? 'Verder vandaag' : 'Afspraken'}</div>
+      <div class="list">${restEvents.map(e => itemRow(e)).join('')}</div>` : ''}
 
     <div class="section-title">Taken <button class="link" data-add>Nieuw</button></div>
     ${openTasks.length ? `<div class="list">${openTasks.map(t => itemRow(t)).join('')}</div>`
@@ -151,6 +158,8 @@ export function render(root) {
     ${doneTasks.length ? `
       <button class="done-toggle ${ui.showDone ? 'open' : ''}" data-showdone aria-expanded="${ui.showDone}">${icon.check}<span>${doneTasks.length} afgerond</span>${icon.chev}</button>
       ${ui.showDone ? `<div class="list done-list">${doneTasks.map(t => itemRow(t)).join('')}</div>` : ''}` : ''}
+    ${laterN ? `<button class="later-link" data-later>${icon.inbox}<span>${laterN} ${laterN === 1 ? 'ding' : 'dingen'} voor later</span>${icon.chev}</button>` : ''}
+    ${backupDue() ? `<section class="backup-nudge"><span class="e">💾</span><div class="main"><b>Tijd voor een back-up</b><span>${st.settings.lastBackup ? 'Laatste: ' + esc(S.relDay(st.settings.lastBackup).toLowerCase()) : 'Je hebt nog nooit een back-up gemaakt'}</span></div><button class="pill-btn tinted" style="--c:var(--blue)" data-backup>Maak</button><button class="x" data-backupx aria-label="Later herinneren">${icon.x}</button></section>` : ''}
     <p class="foot-note center hint">Veeg een taak naar rechts om af te vinken, naar links voor morgen of verwijderen.</p>
   `;
 
@@ -167,6 +176,9 @@ export function render(root) {
     if (t.closest('[data-focus]')) return openFocus();
     const dlo = t.closest('[data-dlopen]');
     if (dlo) { const x = S.get().deadlines.find(y => y.id === dlo.dataset.dlopen); if (x) return S.blocksOf(x.id).length || S.diffDays(d, x.date) < 1 ? deadlineSheet(x) : blockSheet(x); }
+    if (t.closest('[data-later]')) { showLater(); return document.querySelector('[data-tab=agenda]')?.click(); }
+    if (t.closest('[data-backup]')) return doExport();
+    if (t.closest('[data-backupx]')) return S.update(s => { s.seen.backupSnooze = d; });
     if (t.closest('[data-showdone]')) { ui.showDone = !ui.showDone; return render(root); }
     const hb = t.closest('[data-habit]');
     if (hb) return S.toggleHabit(d, hb.dataset.habit);

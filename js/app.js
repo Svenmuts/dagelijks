@@ -81,6 +81,8 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // start
+if (!S.get().seen.firstDay) S.update(s => { s.seen.firstDay = S.today(); });
+navigator.storage?.persist?.().catch(() => { });
 S.topUpSeries();
 S.applyDecay();
 checkFocusFinished();

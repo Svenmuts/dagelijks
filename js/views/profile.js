@@ -2,6 +2,7 @@ import * as S from '../store.js';
 import { esc, icon, toast, sheet, confirmSheet, segmented, $ } from '../ui.js';
 import { weekBars } from './goals.js';
 import * as N from '../notify.js';
+import { doExport } from '../ux.js';
 
 const ui = { week: null };
 
@@ -66,7 +67,7 @@ export function render(root) {
 
     <div class="section-title">Je data</div>
     <div class="list">
-      <button class="row" data-export><span class="ic" style="--c:var(--blue)">${icon.download}</span><div class="main">Back-up maken</div>${icon.chev}</button>
+      <button class="row" data-export><span class="ic" style="--c:var(--blue)">${icon.download}</span><div class="main">Back-up maken</div><span class="trail">${st.settings.lastBackup ? esc(S.relDay(st.settings.lastBackup)) : 'Nog nooit'} ${icon.chev}</span></button>
       <label class="row" style="cursor:pointer"><span class="ic" style="--c:var(--green)">${icon.upload}</span><div class="main">Back-up terugzetten</div>${icon.chev}<input type="file" accept="application/json,.json" data-import hidden></label>
       <button class="row" data-reset><span class="ic" style="--c:var(--red)">${icon.trash}</span><div class="main danger">Alles wissen</div></button>
     </div>
@@ -105,19 +106,6 @@ export function render(root) {
     };
     r.readAsText(f);
   };
-}
-
-async function doExport() {
-  const json = S.exportJSON();
-  const name = `dagelijks-backup-${S.today()}.json`;
-  const file = new File([json], name, { type: 'application/json' });
-  try {
-    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'Dagelijks back-up' }); return; }
-  } catch (e) { if (e.name === 'AbortError') return; }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(file); a.download = name; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  toast('Back-up gedownload', '💾');
 }
 
 function nameSheet() {

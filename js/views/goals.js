@@ -97,7 +97,7 @@ function sport() {
       <button class="row" data-w="${w.id}">
         <span class="ic" style="--c:${w.type === 'run' ? 'var(--pink)' : 'var(--orange)'}">${w.type === 'run' ? icon.run : icon.dumbbell}</span>
         <div class="main"><div class="title">${esc(w.title)}</div>
-        <div class="sub">${w.type === 'run' ? `${String(w.km).replace('.', ',')} km · ${S.fmtMin(w.min)}` : `${w.exercises.length} oefening${w.exercises.length === 1 ? '' : 'en'} · ${w.exercises.reduce((a, e) => a + e.sets.length, 0)} sets`}</div></div>
+        <div class="sub">${w.type === 'run' ? `${String(w.km).replace('.', ',')} km · ${S.fmtMin(w.min)}` : `${w.exercises.length} oefening${w.exercises.length === 1 ? '' : 'en'} · ${(n => n + (n === 1 ? ' set' : ' sets'))(w.exercises.reduce((a, e) => a + e.sets.length, 0))}`}</div></div>
         <span class="trail">${S.relDay(w.date)} ${icon.chev}</span></button>`).join('')}</div>`
       : `<div class="list"><div class="empty"><span class="em">👟</span>Nog geen trainingen. Log je eerste en zie je sportschool groeien.</div></div>`}`;
 }

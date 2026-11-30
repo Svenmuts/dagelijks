@@ -108,6 +108,28 @@ const EVENTW = /\b(les|college|afspraak|meeting|werkcollege|tentamen|toets|repet
 const pad = n => String(n).padStart(2, '0');
 
 const x2 = (s, w) => s.replace(new RegExp(`(^|\\s)${w}(?=\\s|$)`, 'i'), ' ');
+// ---------- back-up ----------
+export async function doExport() {
+  const json = S.exportJSON();
+  const name = `dagelijks-backup-${S.today()}.json`;
+  const file = new File([json], name, { type: 'application/json' });
+  const done = () => S.update(s => { s.settings.lastBackup = S.today(); });
+  try {
+    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'Dagelijks back-up' }); done(); toast('Back-up gemaakt', '💾'); return; }
+  } catch (e) { if (e.name === 'AbortError') return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  done(); toast('Back-up gedownload', '💾');
+}
+// na 3 weken zonder back-up een seintje op Vandaag (wegtikken = week rust)
+export function backupDue() {
+  const st = S.get(), t = S.today();
+  const since = st.settings.lastBackup || st.seen.firstDay || t;
+  if (st.seen.backupSnooze && S.diffDays(st.seen.backupSnooze, t) < 7) return false;
+  return S.diffDays(since, t) >= 21;
+}
+
 export function parseQuick(text) {
   let s = ' ' + text.trim() + ' ';
   const t = S.today();
@@ -159,7 +181,7 @@ export function parseQuick(text) {
   if (subj) { area = 'study'; subjectId = subj.id; }
   else if (SPORT.test(words)) area = 'sport';
   if (cut(/\s#?taak\s/i)) kind = 'task';
-  else if (time && (EVENTW.test(words) || end)) kind = 'event';
+  else if (time) kind = 'event';
   if (kind === 'event' && !end) { const [h, mm] = time.split(':').map(Number); const e = Math.min(23 * 60 + 59, h * 60 + mm + 60); end = `${pad(Math.floor(e / 60))}:${pad(e % 60)}`; }
 
   let title = s.replace(/\s+/g, ' ').trim().replace(/^(op|om)\s/i, '');

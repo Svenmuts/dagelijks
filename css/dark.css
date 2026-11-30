@@ -56,3 +56,7 @@ html.dark .focus .picker button, html.dark .focus .ctrl .sec { background: #2C2C
 html.dark .avatar { background: linear-gradient(135deg, #3A5BA8, #5E5CE6); }
 html.dark .hero.morning { background: linear-gradient(140deg, #2B4A8A 0%, #3A3A9A 55%, #5B3F9E 100%); }
 html.dark .summary .ring .bg, html.dark .ring .bg { stroke: rgba(118, 118, 128, .3); }
+html.dark .cal-sticky { background: rgba(18, 18, 20, .97); }
+html.dark .toast { background: rgba(44, 44, 46, .96); }
+html.dark .cal-modes button.on { background: #636366; }
+html.dark .backup-nudge { background: rgba(10, 132, 255, .16); }

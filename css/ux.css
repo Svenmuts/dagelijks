@@ -261,3 +261,55 @@ html.dark .rec { background: #1C1C1E; box-shadow: none; }
 .mg.now { color: var(--red); }
 .mg.sel { background: var(--red); color: #fff; }
 .mg:active { transform: scale(.96); }
+
+/* ---------- verbeterronde 30 nov ---------- */
+/* agenda-kop: niets meer doorschemeren */
+.cal-sticky { background: rgba(246, 247, 252, .97); }
+.cal-d i.dl { background: var(--red); }
+/* toast: een duidelijke banner, geen mengsel met de titel eronder */
+.toast { background: rgba(255, 255, 255, .95); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: 0 0 0 .5px rgba(0, 0, 0, .06), 0 10px 30px rgba(31, 38, 90, .18); }
+/* profiel: label Weergave blijft heel */
+.theme-row { flex-wrap: wrap; }
+.theme-row .main { flex: 1 0 auto; min-width: auto; overflow: visible; }
+.theme-row .seg { flex: 0 0 auto; width: calc(176 * var(--u)); max-width: 100%; margin: 0; }
+/* stad: emoji weg op smalle/normale telefoons, dan past Sportschool */
+@media (max-width: 429px) { .bld .n .e { display: none; } }
+/* records: eerste kaart niet tegen de rand */
+.rec-row { scroll-padding-inline: 16px; }
+.rec { scroll-snap-align: start; }
+/* tabbalk met 4 knoppen iets compacter */
+.seg:has(> button:nth-of-type(4)) button { font-size: calc(13.5 * var(--u)); padding: 0 2px; min-width: 0; white-space: nowrap; }
+/* lege grafiek: compact */
+.bars:not(:has(i:not(.zero))) { height: 46px; }
+
+/* agenda: dag / week / maand */
+.cal-modes { display: flex; background: var(--fill); border-radius: 9px; padding: 2px; margin: 2px 0 8px; }
+.cal-modes button { flex: 1; height: 28px; border-radius: 7px; font-size: calc(13 * var(--u)); font-weight: 500; color: var(--label); }
+.cal-modes button.on { background: #fff; font-weight: 600; box-shadow: 0 2px 6px rgba(0, 0, 0, .1); }
+.week-list { padding-bottom: 20px; }
+.week-list.in-r { animation: inR .4s var(--ease); }
+.week-list.in-l { animation: inL .4s var(--ease); }
+.wk-h { display: flex; align-items: center; gap: 10px; width: 100%; margin: 16px 0 8px; padding: 0 4px; text-align: left; }
+.wk-h .n { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: calc(17 * var(--u)); font-weight: 600; background: var(--fill-2); flex-shrink: 0; }
+.wk-h .w { font-size: calc(16 * var(--u)); font-weight: 600; flex: 1; min-width: 0; }
+.wk-h .off { font-size: calc(13 * var(--u)); color: var(--green); font-weight: 600; }
+.wk-h svg { width: 8px; height: 14px; color: var(--label-3); }
+.wk-h.today .n { background: var(--red); color: #fff; }
+.wk-h.today .w { color: var(--red); }
+.wk-h.past { opacity: .55; }
+.wk-empty { font-size: calc(14 * var(--u)); color: var(--label-3); padding: 0 4px 0 46px; }
+
+/* vandaag: later-lijst en back-up seintje */
+.later-link { display: flex; align-items: center; gap: 8px; margin: 12px 4px 0; color: var(--label-2); font-size: calc(15 * var(--u)); font-weight: 500; }
+.later-link svg { width: 18px; height: 18px; }
+.later-link svg:last-child { width: 7px; height: 12px; }
+.backup-nudge { display: flex; align-items: center; gap: 12px; margin-top: 18px; padding: 12px 10px 12px 14px; border-radius: 18px; background: rgba(0, 122, 255, .08); }
+.backup-nudge .e { font-size: calc(24 * var(--u)); }
+.backup-nudge .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.backup-nudge b { font-size: calc(15 * var(--u)); }
+.backup-nudge .main span { font-size: calc(13 * var(--u)); color: var(--label-2); }
+.backup-nudge .pill-btn { height: 32px; padding: 0 14px; font-size: calc(14 * var(--u)); flex-shrink: 0; }
+.backup-nudge .x { width: 28px; height: 28px; display: grid; place-items: center; color: var(--label-3); flex-shrink: 0; }
+.backup-nudge .x svg { width: 14px; height: 14px; }
+.habit .n { height: auto; min-height: 2.3em; }
+.theme-row .seg { flex: 1 0 auto; }

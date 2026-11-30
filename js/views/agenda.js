@@ -13,17 +13,21 @@ const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m;
 const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const colorOf = it => (it.area === 'study' && it.subjectId && S.subject(it.subjectId)?.color) || (S.AREAS[it.area] || S.AREAS.plan).color;
 
-function hasItems(d) {
+// stip onder een dag: grijs = iets gepland (lessen tellen niet mee, die staan er elke week), rood = deadline
+function dot(d) {
   const st = S.get();
-  return st.items.some(i => i.date === d) || S.lessonsOn(d).length > 0 || st.deadlines.some(x => x.date === d && !x.done);
+  if (st.deadlines.some(x => x.date === d && !x.done)) return 'has dl';
+  return st.items.some(i => i.date === d) ? 'has' : '';
 }
+export function showLater() { ui.mode = 'later'; }
+const modes = () => `<div class="cal-modes">${[['day', 'Dag'], ['week', 'Week'], ['month', 'Maand']].map(([k, l]) => `<button class="${ui.mode === k ? 'on' : ''}" data-mode="${k}">${l}</button>`).join('')}</div>`;
 
 // ---------- weekstrip ----------
 function strip(t) {
   const days = S.weekDays(ui.sel);
   return `<div class="cal-week">${['M', 'D', 'W', 'D', 'V', 'Z', 'Z'].map(l => `<span class="wl">${l}</span>`).join('')}
     ${days.map(d => `<button class="cal-d ${d === t ? 'today' : ''} ${d === ui.sel ? 'sel' : ''}" data-day="${d}">
-      <span class="n">${S.parse(d).getDate()}</span><i class="${hasItems(d) ? 'has' : ''}"></i></button>`).join('')}</div>`;
+      <span class="n">${S.parse(d).getDate()}</span><i class="${dot(d)}"></i></button>`).join('')}</div>`;
 }
 
 // ---------- dagweergave ----------
@@ -66,9 +70,10 @@ function dayView(t) {
           <button class="cal-link" data-add aria-label="Nieuw">${icon.plus}</button>
         </div>
       </div>
+      ${modes()}
       ${strip(t)}
       <div class="cal-date ${ui.dir ? 'fade' : ''}">${cap(S.longDate(d))} ${S.parse(d).getFullYear()}${off ? ` · <span class="off">${esc(off.name || 'Vrij')}</span>` : ''}</div>
-    ${allDay.length || dls.length ? `<div class="cal-allday"><span class="lbl">hele dag</span><div class="chips-col">
+    ${allDay.length || dls.length ? `<div class="cal-allday"><span class="lbl">${allDay.length ? 'taken' : 'deadline'}</span><div class="chips-col">
       ${dls.map(x => { const sj = S.subject(x.subjectId); return `<div class="ad ${x.done ? 'done' : ''}" style="--c:var(--red)">🎯 ${esc(x.title)}${sj ? ` · ${esc(sj.name)}` : ''}</div>`; }).join('')}
       ${allDay.map(i => `<div class="ad ${i.done ? 'done' : ''} ${i.kind}" style="--c:${colorOf(i)}" data-edit="${i.id}">
         ${i.kind === 'task' ? `<button data-toggle="${i.id}" aria-label="Afvinken">${checkbox(i.done, colorOf(i))}</button>` : ''}<span>${esc(i.title)}</span></div>`).join('')}
@@ -109,6 +114,7 @@ function monthView(t) {
           <button class="cal-link" data-add aria-label="Nieuw">${icon.plus}</button>
         </div>
       </div>
+      ${modes()}
     </div>
     <h1 class="cal-mtitle">${cap(S.monthName(m))}</h1>
     <div class="cal-month" data-swipe>
@@ -116,7 +122,7 @@ function monthView(t) {
       ${days.map(d => {
         const out = S.parse(d).getMonth() !== mo;
         return `<button class="cal-d ${out ? 'out' : ''} ${d === t ? 'today' : ''} ${d === ui.sel ? 'sel' : ''}" data-mday="${d}">
-          <span class="n">${S.parse(d).getDate()}</span><i class="${hasItems(d) ? 'has' : ''}"></i></button>`;
+          <span class="n">${S.parse(d).getDate()}</span><i class="${dot(d)}"></i></button>`;
       }).join('')}
     </div>
     <div class="cal-list-h">${cap(S.longDate(ui.sel))}</div>
@@ -125,6 +131,38 @@ function monthView(t) {
       ${its.map(i => itemRow(i)).join('')}</div>`
       : `<div class="list"><div class="empty">Geen activiteiten</div></div>`}
     <button class="cal-open" data-openday>Open dagweergave ${icon.chev}</button>`;
+}
+
+// ---------- week ----------
+function weekView(t) {
+  const days = S.weekDays(ui.sel);
+  const st = S.get();
+  const a = S.parse(days[0]), b = S.parse(days[6]);
+  const range = a.getMonth() === b.getMonth() ? `${a.getDate()}–${b.getDate()} ${S.monthName(days[6])}` : `${S.shortDate(days[0])} – ${S.shortDate(days[6])}`;
+  return `
+    <div class="cal-sticky">
+      <div class="cal-top">
+        <button class="cal-back" data-month>${icon.left}<span>${cap(S.monthName(ui.sel))}</span></button>
+        <div class="cal-actions">
+          <button class="cal-link" data-later aria-label="Later">${icon.inbox}</button>
+          <button class="cal-link" data-add aria-label="Nieuw">${icon.plus}</button>
+        </div>
+      </div>
+      ${modes()}
+      <div class="cal-date">Week ${S.weekNo(days[0])} · ${range}</div>
+    </div>
+    <div class="week-list ${ui.dir > 0 ? 'in-r' : ui.dir < 0 ? 'in-l' : ''}" data-wswipe>
+      ${days.map(d => {
+        const its = S.itemsOn(d).sort((x, y) => (x.time || '99').localeCompare(y.time || '99'));
+        const dls = st.deadlines.filter(x => x.date === d && !x.done);
+        const off = S.isOffDay(d);
+        return `<button class="wk-h ${d === t ? 'today' : ''} ${d < t ? 'past' : ''}" data-wday="${d}">
+            <span class="n">${S.parse(d).getDate()}</span><span class="w">${cap(S.longDate(d).split(' ')[0])}</span>${off ? `<span class="off">${esc(off.name || 'Vrij')}</span>` : ''}${icon.chev}</button>
+          ${its.length || dls.length ? `<div class="list">
+            ${dls.map(x => `<div class="row static" style="--inset:16px"><span class="ic" style="--c:var(--red)">${icon.flag}</span><div class="main"><div class="title">${esc(x.title)}</div><div class="sub">Deadline</div></div></div>`).join('')}
+            ${its.map(i => itemRow(i)).join('')}</div>` : `<div class="wk-empty">Niets gepland</div>`}`;
+      }).join('')}
+    </div>`;
 }
 
 // ---------- later ----------
@@ -153,7 +191,7 @@ export function render(root) {
   const t = S.today();
   ui.sel ??= t;
   ui.month ??= ui.sel.slice(0, 8) + '01';
-  root.innerHTML = `<div class="cal">${ui.mode === 'day' ? dayView(t) : ui.mode === 'month' ? monthView(t) : laterView()}</div>
+  root.innerHTML = `<div class="cal">${ui.mode === 'day' ? dayView(t) : ui.mode === 'week' ? weekView(t) : ui.mode === 'month' ? monthView(t) : laterView()}</div>
     ${ui.mode !== 'later' && ui.sel !== t ? `<button class="cal-today" data-today>Vandaag</button>` : ''}`;
 
   ui.dir = 0;
@@ -167,7 +205,7 @@ export function render(root) {
   }
 
   // vegen: dag of maand wisselen
-  const swipeEl = $('[data-timeline]', root) || $('[data-swipe]', root) || $('.cal-week', root);
+  const swipeEl = $('[data-timeline]', root) || $('[data-swipe]', root) || $('[data-wswipe]', root) || $('.cal-week', root);
   [swipeEl, $('.cal-week', root)].filter(Boolean).forEach(el => {
     let x0 = null, y0 = 0;
     el.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
@@ -178,7 +216,7 @@ export function render(root) {
       if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
       const dir = dx < 0 ? 1 : -1;
       if (ui.mode === 'month') { const d = S.parse(ui.month); d.setMonth(d.getMonth() + dir); ui.month = S.iso(d); }
-      else go(S.addDays(ui.sel, el.classList.contains('cal-week') ? dir * 7 : dir));
+      else go(S.addDays(ui.sel, el.classList.contains('cal-week') || ui.mode === 'week' ? dir * 7 : dir));
       ui.scrollTo = ui.mode === 'day' && !el.classList.contains('cal-week') ? false : ui.scrollTo;
       render(root);
     });
@@ -193,6 +231,15 @@ export function render(root) {
     if (Date.now() - dragAt < 400) return;
     const tog = tg.closest('[data-toggle]');
     if (tog) { e.stopPropagation(); return toggleWithUndo(tog.dataset.toggle); }
+    const mo = tg.closest('[data-mode]');
+    if (mo) {
+      ui.mode = mo.dataset.mode; root.scrollTop = 0;
+      if (ui.mode === 'month') ui.month = ui.sel.slice(0, 8) + '01';
+      if (ui.mode === 'day') ui.scrollTo = true;
+      return render(root);
+    }
+    const wd = tg.closest('[data-wday]');
+    if (wd) { go(wd.dataset.wday); ui.mode = 'day'; ui.scrollTo = true; root.scrollTop = 0; return render(root); }
     const day = tg.closest('[data-day]');
     if (day) { go(day.dataset.day); ui.scrollTo = true; return render(root); }
     const md = tg.closest('[data-mday]');

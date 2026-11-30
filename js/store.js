@@ -12,6 +12,7 @@ export const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n
 export const diffDays = (a, b) => Math.round((parse(b) - parse(a)) / 864e5); // b - a
 export const weekStart = s => { const d = parse(s); const wd = (d.getDay() + 6) % 7; d.setDate(d.getDate() - wd); return iso(d); };
 export const weekDays = s => { const st = weekStart(s); return [0, 1, 2, 3, 4, 5, 6].map(i => addDays(st, i)); };
+export const weekNo = s => { const d = parse(s); const t = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 3 - (d.getDay() + 6) % 7); const w1 = new Date(t.getFullYear(), 0, 4); return 1 + Math.round(((t - w1) / 864e5 - 3 + (w1.getDay() + 6) % 7) / 7); }; // ISO-weeknummer
 export const dow = s => (parse(s).getDay() + 6) % 7; // 0 = maandag
 
 const DAGEN = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
