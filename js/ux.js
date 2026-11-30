@@ -250,36 +250,3 @@ export function bindQuick(root, opts = {}) {
     withUndo(`Toegevoegd · ${p.date ? S.relDay(p.date).toLowerCase() : 'later'}${p.time ? ' ' + p.time : ''}`, p.kind === 'event' ? '📅' : '✅', () => S.addItem(item));
   });
 }
-
-// ---------- beloning laten vliegen ----------
-let lastTap = { x: innerWidth / 2, y: innerHeight / 2 };
-addEventListener('pointerdown', e => { lastTap = { x: e.clientX, y: e.clientY }; }, true);
-export function flyReward(text) {
-  const tab = document.querySelector('.tab[data-tab="city"]');
-  if (!tab || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const r = tab.getBoundingClientRect();
-  const el = document.createElement('div');
-  el.className = 'fly';
-  el.textContent = text;
-  el.style.left = lastTap.x + 'px'; el.style.top = lastTap.y + 'px';
-  document.body.append(el);
-  const dx = r.left + r.width / 2 - lastTap.x, dy = r.top + 8 - lastTap.y;
-  el.animate([
-    { transform: 'translate(-50%,-50%) scale(.6)', opacity: 0 },
-    { transform: 'translate(-50%,-120%) scale(1.15)', opacity: 1, offset: .25 },
-    { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.5)`, opacity: .9 },
-  ], { duration: 900, easing: 'cubic-bezier(.5,0,.3,1)' }).onfinish = () => {
-    el.remove();
-    tab.classList.remove('bump'); void tab.offsetWidth; tab.classList.add('bump');
-  };
-}
-
-// stip op het Stad-tabje: bijna een level hoger, of een gebouw dreigt te vervallen
-export function cityBadge() {
-  const tab = document.querySelector('.tab[data-tab="city"]'); if (!tab) return;
-  const keys = Object.keys(S.BUILDINGS);
-  const warn = keys.some(k => { const b = S.buildingState(k); return b.idle !== null && b.idle >= S.DECAY_DAYS - 1; });
-  const near = keys.some(k => { const b = S.buildingState(k); return b.level < S.MAX_LEVEL && b.level > 0 && b.progress >= .85; });
-  tab.dataset.badge = warn ? 'warn' : near ? 'near' : '';
-  tab.setAttribute('aria-label', 'Stad' + (warn ? ', een gebouw heeft aandacht nodig' : near ? ', bijna een level hoger' : ''));
-}

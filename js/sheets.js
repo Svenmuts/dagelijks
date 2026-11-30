@@ -40,7 +40,7 @@ export function itemSheet({ item, date, kind, time } = {}) {
       <div class="chips" style="margin-bottom:12px">${areaChips(it.area)}</div>
       ${it.area === 'study' ? `<div class="form-group"><label class="field"><span>Project</span><select id="f-subj"><option value="">Geen</option>${subjectOptions(it.subjectId)}</select></label></div>` : ''}
       ${it.kind === 'task' ? `<div class="form-group"><div class="field"><span>Klein klusje <small class="muted">· max 15 min</small></span><button class="switch ${it.small ? 'on' : ''}" data-small aria-label="Klein klusje" style="margin-left:auto"></button></div></div>` : ''}
-      <p class="foot-note" style="margin:0 4px 18px">Elke afgeronde taak laat je ${S.BUILDINGS[S.AREA_BUILDING[it.area]].name.toLowerCase()} groeien ${S.BUILDINGS[S.AREA_BUILDING[it.area]].emoji}</p>
+      <div style="height:6px"></div>
       ${item ? `<button class="pill-btn full tinted" style="--c:var(--red)" data-del>${icon.trash} Verwijderen</button>` : ''}`;
     const ti = $('#f-title', el);
     ti.oninput = () => { it.title = ti.value; $('[data-sheet=right]', el).disabled = !ti.value.trim(); };

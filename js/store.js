@@ -177,14 +177,12 @@ const rewardSubs = new Set();
 export const onReward = fn => rewardSubs.add(fn);
 const emit = r => rewardSubs.forEach(fn => fn(r));
 
-const coin = n => { state.city.coins = Math.max(0, state.city.coins + n); };
 function touch(bKey, xp) {
   const b = state.city.b[bKey];
   const before = levelOf(b.xp);
   b.xp = Math.max(0, b.xp + xp);
   if (xp > 0) { b.last = today(); b.decay = 0; }
   const after = levelOf(b.xp);
-  if (after > before) emit({ type: 'level', building: bKey, level: after });
 }
 
 // ---------- items ----------
@@ -257,7 +255,6 @@ export function toggleItem(id) {
   const it = state.items.find(i => i.id === id); if (!it) return;
   it.done = !it.done; it.doneAt = it.done ? Date.now() : null;
   touch(AREA_BUILDING[it.area] || 'office', it.done ? xpFor(it) : -xpFor(it));
-  coin(it.done ? 1 : -1);
   if (it.done) emit({ type: 'task', item: it });
   checkDayComplete(it.date || today());
   save();
@@ -337,7 +334,6 @@ function checkDayComplete(d) {
   const st = dayStatus(d);
   if (st.complete && !state.city.completed[d]) {
     state.city.completed[d] = true;
-    state.city.coins += 3;
     Object.keys(state.city.b).forEach(k => { if (state.city.b[k].last || k === 'office') touch(k, 10); });
     emit({ type: 'day', date: d });
   }
@@ -377,13 +373,11 @@ export function habitStreak(id) {
 
 // ---------- studie ----------
 export const focusBuilding = subjectId => subjectId === 'school' ? 'school' : 'office';
-export function addSession(subjectId, minutes, bonus = false) {
+export function addSession(subjectId, minutes) {
   minutes = Math.round(minutes);
   if (minutes < 1) return;
   state.sessions.push({ id: uid(), subjectId, minutes, date: today(), at: Date.now() });
   touch(focusBuilding(subjectId), minutes);
-  if (minutes >= 25) coin(1);
-  if (bonus) coin(1);
   emit({ type: 'focus', minutes });
   save();
 }
@@ -393,7 +387,7 @@ export const studyMinutes = (from, to, subjectId) => state.sessions
 export const subject = id => state.subjects.find(s => s.id === id);
 export function toggleDeadline(id) {
   const d = state.deadlines.find(x => x.id === id); if (!d) return;
-  d.done = !d.done; touch('school', d.done ? 20 : -20); coin(d.done ? 2 : -2);
+  d.done = !d.done; touch('school', d.done ? 20 : -20);
   if (d.done) emit({ type: 'task' });
   save();
 }
@@ -402,7 +396,7 @@ export function toggleDeadline(id) {
 export function addWorkout(w) {
   const wk = { id: uid(), date: today(), at: Date.now(), ...w };
   state.workouts.push(wk);
-  touch('gym', 40); coin(2);
+  touch('gym', 40);
   emit({ type: 'workout' });
   save();
   return wk;
@@ -519,21 +513,8 @@ export function buildingState(k) {
     daysLeft: idle === null ? null : Math.max(0, DECAY_DAYS - idle),
   };
 }
-// ---------- beloningen & rustdag ----------
-export const REST_PRICE = 5;
 export const isRestDay = d => !!state.restDays[d];
 function restBetween(a, b) { return Object.keys(state.restDays).filter(d => d > a && d <= b).length; }
-export function redeem(id) {
-  const r = state.rewards.find(x => x.id === id);
-  if (!r || state.city.coins < r.cost) return false;
-  state.city.coins -= r.cost;
-  state.rewardLog.push({ id: uid(), rewardId: r.id, title: r.title, emoji: r.emoji, cost: r.cost, date: today(), at: Date.now() });
-  save(); return true;
-}
-export function takeRestDay(d = today()) {
-  if (state.restDays[d] || state.city.coins < REST_PRICE) return false;
-  state.city.coins -= REST_PRICE; state.restDays[d] = true; save(); return true;
-}
 
 export function buyDecor(kind) {
   const d = DECOR.find(x => x.kind === kind);

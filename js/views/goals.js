@@ -99,7 +99,7 @@ function sport() {
         <div class="main"><div class="title">${esc(w.title)}</div>
         <div class="sub">${w.type === 'run' ? `${String(w.km).replace('.', ',')} km · ${S.fmtMin(w.min)}` : `${w.exercises.length} oefening${w.exercises.length === 1 ? '' : 'en'} · ${(n => n + (n === 1 ? ' set' : ' sets'))(w.exercises.reduce((a, e) => a + e.sets.length, 0))}`}</div></div>
         <span class="trail">${S.relDay(w.date)} ${icon.chev}</span></button>`).join('')}</div>`
-      : `<div class="list"><div class="empty"><span class="em">👟</span>Nog geen trainingen. Log je eerste en zie je sportschool groeien.</div></div>`}`;
+      : `<div class="list"><div class="empty"><span class="em">👟</span>Nog geen trainingen. Log je eerste en zie hier je voortgang.</div></div>`}`;
 }
 
 const nl = n => String(Math.round(n * 10) / 10).replace('.', ',');
@@ -165,7 +165,7 @@ function habits() {
         <div style="display:flex;gap:4px;margin-top:6px">${last7.map(d => `<i style="width:16px;height:6px;border-radius:3px;background:${S.habitDone(d, h.id) ? 'var(--green)' : h.perWeek || h.days.includes(S.dow(d)) ? 'var(--fill)' : 'transparent'}"></i>`).join('')}</div></div>
         ${icon.chev}</button>`;
     }).join('')}</div>` : `<div class="list"><div class="empty">Nog geen gewoontes.</div></div>`}
-    <p class="foot-note">Afvinken doe je op Vandaag. Elke gewoonte geeft je kantoor een beetje groei.</p>`;
+    <p class="foot-note">Afvinken doe je op Vandaag.</p>`;
 }
 
 export function render(root) {

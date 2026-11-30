@@ -92,7 +92,7 @@ export function render(root) {
       return;
     }
     if (tg.closest('[data-export]')) return doExport();
-    if (tg.closest('[data-reset]')) return confirmSheet('Alles wissen?', 'Al je taken, uren, trainingen en je stad worden verwijderd. Dit kan niet ongedaan worden.', 'Wis alles', () => { S.resetAll(); toast('Alles gewist', '🧹'); });
+    if (tg.closest('[data-reset]')) return confirmSheet('Alles wissen?', 'Al je taken, uren, trainingen en gewoontes worden verwijderd. Dit kan niet ongedaan worden.', 'Wis alles', () => { S.resetAll(); toast('Alles gewist', '🧹'); });
   };
   $('[data-import]', root).onchange = e => {
     const f = e.target.files[0]; if (!f) return;

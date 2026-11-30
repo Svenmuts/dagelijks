@@ -101,7 +101,6 @@ export function render(root) {
   const openTasks = [...late, ...tasks.filter(t => !t.done)].map((t, n) => [t, n]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]);
   const energyTip = openTasks.length > 1 && ci ? (energy <= 2 ? (openTasks.some(i => i.small) ? 'Weinig energie: begin met iets kleins 🌱' : 'Weinig energie: kies één ding en doe 5 minuten 🌱') : energy >= 4 && openTasks.some(heavy) ? 'Veel energie: pak eerst het zware werk 💪' : '') : '';
   const unplanned = tasks.filter(i => !i.done && !i.time).length;
-  const rest = S.isRestDay(d);
   const review = reviewDue();
   const doneTasks = tasks.filter(t => t.done);
   const habits = S.habitsOn(d);
@@ -143,7 +142,6 @@ export function render(root) {
       </section>`}
 
     ${nn}
-    ${rest ? `<section class="soft-card rest"><span class="e">😌</span><div class="main"><b>Rustdag</b><span>Je stad en je reeks staan vandaag op pauze. Doe wat goed voelt.</span></div></section>` : ''}
     ${review ? `<button class="soft-card review" data-review><span class="e">📊</span><div class="main"><b>${S.dow(d) === 6 ? 'Je week in het kort' : 'Terugblik op vorige week'}</b><span>Kijk terug en zet volgende week klaar</span></div>${icon.chev}</button>` : ''}
     ${late.length ? `<button class="soft-card cleanup" data-cleanup><span class="e">🧹</span><div class="main"><b>${late.length} ${late.length === 1 ? 'taak' : 'taken'} van eerder</b><span>Even opruimen: vandaag, later of weg</span></div>${icon.chev}</button>` : ''}
     ${countdown(d)}
