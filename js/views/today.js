@@ -34,7 +34,7 @@ export function itemRow(it, opts = {}) {
   } else html = `<div class="row ${it.done ? 'done' : ''} ${isOver ? 'overdue' : ''} ${S.isRecent(it.id) ? 'pop' : ''}" data-edit="${it.id}" role="button" tabindex="0">
     <button data-toggle="${it.id}" aria-label="${it.done ? 'Markeer als open' : 'Afvinken'}">${checkbox(it.done, a.color)}</button>
     <div class="main"><div class="title">${esc(it.title)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>
-    ${it.top ? '<span class="tag" style="--c:var(--orange)">Top 3</span>' : `<span class="dot" style="--c:${a.color}"></span>`}
+    <span class="dot" style="--c:${a.color}"></span>
   </div>`;
   return opts.swipe === false ? html : swipeWrap(it, html);
 }
@@ -45,7 +45,7 @@ const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 6
 const inMin = n => n < 60 ? `${n} min` : `${Math.floor(n / 60)} u${n % 60 ? ' ' + (n % 60) + ' min' : ''}`;
 
 // "Nu / straks": wat loopt er, wat komt eraan, of anders: wat is de volgende stap.
-function nowNext(d, top, tasks) {
+function nowNext(d, tasks) {
   const n = new Date(), nm = n.getHours() * 60 + n.getMinutes();
   const timed = S.itemsOn(d).filter(i => i.time && !i.done);
   const cur = timed.find(i => toMin(i.time) <= nm && endMin(i) > nm);
@@ -59,8 +59,8 @@ function nowNext(d, top, tasks) {
   if (cur) parts.push(rowOf('Nu', cur, `tot ${hhmm(endMin(cur))} · nog ${inMin(endMin(cur) - nm)}`, 'live'));
   if (next) parts.push(rowOf('Straks', next, `${next.time} · over ${inMin(toMin(next.time) - nm)}`));
   if (!parts.length) {
-    const step = top.find(i => !i.done) || tasks.find(i => !i.done && !i.time);
-    if (step) parts.push(rowOf('Volgende', step, top.includes(step) ? 'Uit je top 3 · begin klein, 5 minuten is genoeg' : 'Geen afspraken meer vandaag'));
+    const step = tasks.find(i => !i.done && !i.time);
+    if (step) parts.push(rowOf('Volgende', step, 'Begin klein, 5 minuten is genoeg'));
   }
   return parts.length ? `<section class="nownext glass">${parts.join('')}</section>` : '';
 }
@@ -86,11 +86,10 @@ export function render(root) {
   const d = S.today();
   const ci = st.checkins[d];
   const ds = S.dayStatus(d);
-  const top = ds.top;
-  const items = S.itemsOn(d).filter(i => !i.top);
+  const items = S.itemsOn(d);
   const events = items.filter(i => i.kind === 'event');
   const tasks = items.filter(i => i.kind === 'task');
-  const late = S.overdue().filter(l => !l.top);
+  const late = S.overdue();
   const openTasks = [...late, ...tasks.filter(t => !t.done)];
   const doneTasks = tasks.filter(t => t.done);
   const habits = S.habitsOn(d);
@@ -112,7 +111,7 @@ export function render(root) {
       <section class="hero morning">
         <div class="sun"></div>
         <h2>${greeting()}, ${esc(st.settings.name)} 👋</h2>
-        <p>Check even in: hoe heb je geslapen, hoeveel energie heb je en wat zijn je 3 belangrijkste dingen vandaag?</p>
+        <p>Check even in: hoe heb je geslapen en hoeveel energie heb je vandaag?</p>
         <button class="pill-btn" data-checkin>Check-in doen</button>
       </section>` : `
       <section class="card summary">
@@ -125,21 +124,10 @@ export function render(root) {
         </div>
       </section>`}
 
-    ${nowNext(d, top, [...late, ...tasks])}
+    ${nowNext(d, [...late, ...tasks])}
     ${countdown(d)}
 
-    ${ci ? `
-      <div class="section-title">Top 3 ${ds.complete ? '<small>Dag voltooid 🎉</small>' : checkinOpen() ? `<button class="link" data-checkin>Wijzig</button>` : ''}</div>
-      ${top.length ? `<div class="list top3">${top.map((it, i) => swipeWrap(it, `
-        <div class="row ${it.done ? 'done' : ''} ${S.isRecent(it.id) ? 'pop' : ''}" data-edit="${it.id}" role="button" tabindex="0">
-          <button data-toggle="${it.id}" aria-label="Afvinken">${checkbox(it.done, 'var(--orange)', 'big')}</button>
-          <div class="main"><div class="title" style="font-weight:500">${esc(it.title)}</div></div>
-          <span class="num">${i + 1}</span>
-        </div>`)).join('')}</div>
-        ${!ds.complete ? `<p class="foot-note">Rond je top 3 af voor een voltooide dag: +3 🪙 voor je stad.</p>` : ''}`
-      : checkinOpen() ? `<div class="list"><button class="row" data-checkin style="--inset:16px"><div class="main muted">Nog geen top 3 gekozen</div><span class="trail">Kies ${icon.chev}</span></button></div>` : ''}` : ''}
-
-    ${habits.length ? `<div class="section-title">Gewoontes <small>${hDone}/${habits.length}</small></div>` : '<div class="section-title">Gewoontes</div>'}
+    <div class="section-title">Gewoontes ${ds.complete ? '<small>Dag voltooid 🎉</small>' : habits.length ? `<small>${hDone}/${habits.length}</small>` : ''}</div>
     <div class="habits">
       ${habits.map(h => `<button class="habit ${S.habitDone(d, h.id) ? 'on' : ''} ${S.isRecent('h' + h.id) ? 'pop' : ''}" data-habit="${h.id}">
         <span class="e">${h.emoji}</span><span class="n">${esc(h.title)}</span></button>`).join('')}
@@ -158,7 +146,7 @@ export function render(root) {
 
     <div class="section-title">Taken <button class="link" data-add>Nieuw</button></div>
     ${openTasks.length ? `<div class="list">${openTasks.map(t => itemRow(t)).join('')}</div>`
-      : `<div class="list"><div class="empty"><span class="em">${doneTasks.length ? '✨' : '🌿'}</span>${doneTasks.length ? 'Alles van vandaag is af. Lekker bezig!' : 'Geen andere taken voor vandaag.<br>Typ hierboven of tik op + om iets toe te voegen.'}</div></div>`}
+      : `<div class="list"><div class="empty"><span class="em">${doneTasks.length ? '✨' : '🌿'}</span>${doneTasks.length ? 'Alles van vandaag is af. Lekker bezig!' : 'Geen taken voor vandaag.<br>Typ hierboven of tik op + om iets toe te voegen.'}</div></div>`}
     ${doneTasks.length ? `
       <button class="done-toggle ${ui.showDone ? 'open' : ''}" data-showdone aria-expanded="${ui.showDone}">${icon.check}<span>${doneTasks.length} afgerond</span>${icon.chev}</button>
       ${ui.showDone ? `<div class="list done-list">${doneTasks.map(t => itemRow(t)).join('')}</div>` : ''}` : ''}

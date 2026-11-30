@@ -250,6 +250,7 @@ export function saveCheckin(d, { sleep, energy, top }) {
   state.checkins[d] = { sleep, energy, at: Date.now() };
   // top 3: bestaande top-items van vandaag bijwerken
   const existing = state.items.filter(i => i.date === d && i.top);
+  if (!top) { checkDayComplete(d); save(); return; }
   existing.forEach(i => { if (!top.some(t => t.id === i.id)) i.top = false; });
   top.forEach(t => {
     if (!t.title.trim()) return;
@@ -266,8 +267,10 @@ export function dayStatus(d) {
   const tasks = state.items.filter(i => i.date === d && i.kind === 'task');
   const done = tasks.filter(i => i.done).length;
   const checked = !!state.checkins[d];
-  const topDone = top.length > 0 && top.every(i => i.done);
-  return { checked, top, tasks, done, total: tasks.length, complete: checked && topDone };
+  const habits = habitsOn(d), hDone = habits.filter(h => habitDone(d, h.id)).length;
+  const all = tasks.length + habits.length;
+  const complete = checked && all > 0 && done === tasks.length && hDone === habits.length;
+  return { checked, top, tasks, done, total: tasks.length, complete };
 }
 function checkDayComplete(d) {
   const st = dayStatus(d);
@@ -288,6 +291,7 @@ export function toggleHabit(d, id) {
   const i = log.indexOf(id);
   if (i >= 0) { log.splice(i, 1); touch('office', -5); }
   else { log.push(id); touch('office', 5); emit({ type: 'habit' }); }
+  checkDayComplete(d);
   save();
 }
 export function habitStreak(id) {

@@ -107,22 +107,15 @@ const ENERGY = [['😴', 'Op'], ['🥱', 'Moe'], ['🙂', 'Oké'], ['😊', 'Goe
 export function checkinSheet(onDone) {
   const d = S.today();
   const prev = S.get().checkins[d];
-  const tops = S.topOf(d);
   const data = {
     sleep: prev?.sleep ?? 7.5,
     energy: prev?.energy ?? null,
-    top: [0, 1, 2].map(i => tops[i] ? { id: tops[i].id, title: tops[i].title, area: tops[i].area } : { id: null, title: '', area: 'plan' }),
   };
-  // suggesties: open taken van vandaag/te laat + deadlines binnenkort
-  const sug = [
-    ...S.get().items.filter(i => i.kind === 'task' && !i.done && !i.top && (i.date === d || (i.date && i.date < d))).map(i => ({ id: i.id, title: i.title, area: i.area })),
-    ...S.get().deadlines.filter(x => !x.done && S.diffDays(d, x.date) >= 0 && S.diffDays(d, x.date) <= 7).map(x => ({ id: null, title: `Werken aan ${x.title}`, area: 'study' })),
-  ].slice(0, 6);
 
   const render = el => {
     const p = ((data.sleep - 3) / 9) * 100;
     $('.body', el).innerHTML = `
-      <p class="muted" style="margin:0 4px 16px;font-size:calc(15 * var(--u))">Even kort inchecken, dan weet je waar je vandaag op focust.</p>
+      <p class="muted" style="margin:0 4px 16px;font-size:calc(15 * var(--u))">Even kort inchecken: hoe sta je erbij vandaag?</p>
       <div class="form-label">Hoe lang heb je geslapen?</div>
       <div class="slider-wrap" style="margin-bottom:20px">
         <div class="val">${String(data.sleep).replace('.', ',')}<small> uur</small> <span style="font-size:calc(20 * var(--u))">${data.sleep < 6 ? '😵‍💫' : data.sleep < 7 ? '😌' : '😴'}</span></div>
@@ -132,12 +125,6 @@ export function checkinSheet(onDone) {
       <div class="energy" style="margin-bottom:20px">
         ${ENERGY.map(([e, l], i) => `<button class="${data.energy === i + 1 ? 'on' : ''}" data-en="${i + 1}" aria-label="${l}">${e}<small>${l}</small></button>`).join('')}
       </div>
-      <div class="form-label">Jouw top 3 voor vandaag</div>
-      <div class="form-group" style="margin-bottom:10px">
-        ${data.top.map((t, i) => `<label class="field"><span class="num" style="width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:calc(13 * var(--u));font-weight:700;color:var(--orange);background:color-mix(in srgb,var(--orange) 14%,var(--mix))">${i + 1}</span>
-          <input data-top="${i}" value="${esc(t.title)}" placeholder="${['Het belangrijkste', 'Daarna', 'En als laatste'][i]}" autocomplete="off" enterkeyhint="next"></label>`).join('')}
-      </div>
-      ${sug.length ? `<div class="chips" style="margin:0 0 16px">${sug.map((s, i) => `<button class="chip" data-sug="${i}" style="font-size:calc(14 * var(--u));height:32px">+ ${esc(s.title.length > 26 ? s.title.slice(0, 25) + '…' : s.title)}</button>`).join('')}</div>` : ''}
       <button class="pill-btn blue full" data-save style="height:50px;margin-top:4px">Start mijn dag</button>`;
     const r = $('#c-sleep', el);
     r.oninput = () => {
@@ -146,21 +133,10 @@ export function checkinSheet(onDone) {
       $('.slider-wrap .val', el).innerHTML = `${String(data.sleep).replace('.', ',')}<small> uur</small> <span style="font-size:calc(20 * var(--u))">${data.sleep < 6 ? '😵‍💫' : data.sleep < 7 ? '😌' : '😴'}</span>`;
     };
     $$('[data-en]', el).forEach(b => b.onclick = () => { data.energy = +b.dataset.en; $$('[data-en]', el).forEach(x => x.classList.toggle('on', x === b)); });
-    $$('[data-top]', el).forEach(inp => {
-      inp.oninput = () => { const t = data.top[+inp.dataset.top]; t.title = inp.value; if (t.id && !inp.value) t.id = null; };
-      inp.onkeydown = e => { if (e.key === 'Enter') { const n = $(`[data-top="${+inp.dataset.top + 1}"]`, el); n ? n.focus() : inp.blur(); } };
-    });
-    $$('[data-sug]', el).forEach(b => b.onclick = () => {
-      const s = sug[+b.dataset.sug];
-      const slot = data.top.find(t => !t.title.trim());
-      if (!slot) return toast('Je top 3 is al vol', '👌');
-      Object.assign(slot, s); b.remove();
-      $$('[data-top]', el).forEach((inp, i) => inp.value = data.top[i].title);
-    });
     $('[data-save]', el).onclick = () => {
-      S.saveCheckin(d, { sleep: data.sleep, energy: data.energy || 3, top: data.top });
+      S.saveCheckin(d, { sleep: data.sleep, energy: data.energy || 3 });
       closeRef();
-      toast(data.top.some(t => t.title.trim()) ? 'Top 3 staat klaar. Jij kan dit!' : 'Ingecheckt', '☀️');
+      toast('Ingecheckt. Fijne dag!', '☀️');
       onDone?.();
     };
   };
