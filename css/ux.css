@@ -73,7 +73,7 @@ html.dark { --sw-row: #1C1C1E; }
   font-size: calc(12 * var(--u)); font-weight: 700; letter-spacing: .2px;
   color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent);
 }
-.nn.now .lbl { color: #fff; background: var(--c); animation: breathe 2.4s ease-in-out infinite; }
+.nn.live .lbl { color: #fff; background: var(--c); animation: breathe 2.4s ease-in-out infinite; }
 .nn .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .nn b { font-size: calc(16 * var(--u)); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nn .main span { font-size: calc(13 * var(--u)); color: var(--label-2); margin-top: 1px; }
@@ -148,3 +148,19 @@ html.dark { --sw-row: #1C1C1E; }
 .focus.break .dial .fg { stroke: var(--green) !important; }
 .focus .count { font-size: calc(15 * var(--u)); color: var(--label-2); text-align: center; }
 .ev { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+/* ---------- responsive robuustheid (smalle schermen, grotere tekst, lange titels) ---------- */
+.row .title, .nn b, .ev .tx b, .ad span { overflow-wrap: anywhere; }
+.row .main, .nn .main, .ev .tx { min-width: 0; }
+.energy button { min-width: 0; }
+.energy button small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.bld button { min-width: 0; flex: 1; }
+.bld .l { overflow: hidden; text-overflow: ellipsis; }
+.theme-row .main { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.theme-row { flex-wrap: wrap; row-gap: 8px; }
+.theme-row .seg { width: auto; flex: 1 0 calc(190 * var(--u)); max-width: 100%; }
+.theme-row .seg button { padding: 0 4px; min-width: 0; }
+@media (max-width: 380px) { .theme-row .ic { display: none; } }
+.head h1 { overflow-wrap: anywhere; }
+.toast { max-width: calc(100% - 24px); }
+.toast .e { flex-shrink: 0; }

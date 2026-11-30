@@ -56,7 +56,7 @@ function nowNext(d, top, tasks) {
       <span class="main"><b>${esc(it.title)}</b><span>${esc(sub)}</span></span>${icon.chev}</button>`;
   };
   const parts = [];
-  if (cur) parts.push(rowOf('Nu', cur, `tot ${hhmm(endMin(cur))} · nog ${inMin(endMin(cur) - nm)}`, 'now'));
+  if (cur) parts.push(rowOf('Nu', cur, `tot ${hhmm(endMin(cur))} · nog ${inMin(endMin(cur) - nm)}`, 'live'));
   if (next) parts.push(rowOf('Straks', next, `${next.time} · over ${inMin(toMin(next.time) - nm)}`));
   if (!parts.length) {
     const step = top.find(i => !i.done) || tasks.find(i => !i.done && !i.time);

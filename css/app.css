@@ -633,9 +633,9 @@ input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 
 .ev.done { opacity: .55; }
 .ev.done b { text-decoration: line-through; }
 .ev.task { background: color-mix(in srgb, var(--c) 9%, var(--mix)); }
-.now { position: absolute; left: 50px; right: 0; height: 0; border-top: 2px solid var(--red); z-index: 3; pointer-events: none; }
-.now::before { content: ""; position: absolute; left: -5px; top: -6px; width: 10px; height: 10px; border-radius: 50%; background: var(--red); }
-.now span { position: absolute; left: -50px; top: -9px; font-size: calc(11 * var(--u)); font-weight: 700; color: var(--red); font-variant-numeric: tabular-nums; }
+.timeline .now { position: absolute; left: 50px; right: 0; height: 0; border-top: 2px solid var(--red); z-index: 3; pointer-events: none; }
+.timeline .now::before { content: ""; position: absolute; left: -5px; top: -6px; width: 10px; height: 10px; border-radius: 50%; background: var(--red); }
+.timeline .now span { position: absolute; left: -50px; top: -9px; font-size: calc(11 * var(--u)); font-weight: 700; color: var(--red); font-variant-numeric: tabular-nums; }
 
 .cal-mtitle { font-size: calc(34 * var(--u)); font-weight: 700; margin: 10px 4px 8px; }
 .cal-month { background: transparent; row-gap: 2px; }
