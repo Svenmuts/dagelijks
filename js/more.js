@@ -218,7 +218,7 @@ export function addToCalendar(evs, name = 'afspraak') {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
   toast('Tik op “Voeg toe” om hem in je Agenda te zetten', '📆');
 }
-export const calItem = it => addToCalendar([{ uid: it.id, title: it.title, date: it.date, time: it.time, end: it.kind === 'event' ? it.end : null, alarm: it.time ? (it.kind === 'event' ? 15 : 0) : -9 * 60 }], it.title);
+export const calItem = it => addToCalendar([{ uid: it.id, title: it.title, date: it.date, time: it.time, end: it.end || null, alarm: it.time ? (it.kind === 'event' ? 15 : 0) : -9 * 60 }], it.title);
 export const calDeadline = dl => addToCalendar([{ uid: dl.id, title: `🚩 ${dl.title}`, date: dl.date, alarm: 15 * 60, note: 'Deadline uit Dagelijks' }], dl.title);
 export const calBday = b => addToCalendar([{ uid: b.id, title: `🎂 ${b.name} jarig`, date: S.nextBday(b), yearly: true, alarm: -9 * 60 }], b.name);
 

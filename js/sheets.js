@@ -33,8 +33,8 @@ export function itemSheet({ item, date, kind, time, preset } = {}) {
       </div>
       <div class="form-group">
         ${w !== 'later' ? `<label class="field"><span>Datum</span><input type="date" id="f-date" value="${it.date || t}"></label>` : ''}
-        ${w !== 'later' ? `<label class="field"><span>${it.kind === 'event' ? 'Begin' : 'Tijd (optioneel)'}</span><input type="time" id="f-time" value="${it.time || ''}"></label>` : ''}
-        ${w !== 'later' && it.kind === 'event' ? `<label class="field"><span>Einde</span><input type="time" id="f-end" value="${it.end || ''}"></label>` : ''}
+        ${w !== 'later' ? `<label class="field"><span>${it.kind === 'event' ? 'Begin' : 'Begintijd'}</span><input type="time" id="f-time" value="${it.time || ''}"></label>` : ''}
+        ${w !== 'later' && (it.kind === 'event' || it.time) ? `<label class="field"><span>${it.kind === 'event' ? 'Einde' : 'Eindtijd'}</span><input type="time" id="f-end" value="${it.end || ''}"></label>` : ''}
         ${w !== 'later' && !series ? `<label class="field"><span>Herhaal</span><select id="f-rep"><option value="">Nooit</option>${Object.entries(S.REPEATS).map(([k, l]) => `<option value="${k}" ${repeat === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
         ${series ? `<div class="field"><span>Herhaal</span><span style="margin-left:auto;color:var(--label-2)">${S.REPEATS[series.rule]}</span></div>` : ''}
         ${w === 'later' ? `<div class="field"><span class="muted" style="font-size:calc(15 * var(--u))">Komt in je lijst “Later” in Agenda. Plan hem in wanneer je wilt.</span></div>` : ''}
@@ -60,7 +60,7 @@ export function itemSheet({ item, date, kind, time, preset } = {}) {
     ti.onkeydown = e => { if (e.key === 'Enter') ti.blur(); };
     $('[data-sheet=right]', el).disabled = !it.title.trim();
     const fd = $('#f-date', el); if (fd) fd.onchange = () => { it.date = fd.value || t; render(el); };
-    const ft = $('#f-time', el); if (ft) ft.onchange = () => { it.time = ft.value || null; if (it.kind === 'event' && it.time && !it.end) { const [h, m] = it.time.split(':').map(Number); it.end = `${String(Math.min(23, h + 1)).padStart(2, '0')}:${String(m).padStart(2, '0')}`; render(el); } };
+    const ft = $('#f-time', el); if (ft) ft.onchange = () => { const had = !!it.time; it.time = ft.value || null; if (!it.time) it.end = null; if (it.kind === 'task' && had !== !!it.time) return render(el); if (it.kind === 'event' && it.time && !it.end) { const [h, m] = it.time.split(':').map(Number); it.end = `${String(Math.min(23, h + 1)).padStart(2, '0')}:${String(m).padStart(2, '0')}`; render(el); } };
     const fe = $('#f-end', el); if (fe) fe.onchange = () => { it.end = fe.value || null; };
     const fs = $('#f-subj', el); if (fs) fs.onchange = () => { it.subjectId = fs.value || null; };
     const fr = $('#f-rep', el); if (fr) fr.onchange = () => { repeat = fr.value; };
@@ -102,7 +102,7 @@ export function itemSheet({ item, date, kind, time, preset } = {}) {
     onRight(el) {
       if (!it.title.trim()) return false;
       const fs2 = $('#f-sub', el); if (fs2?.value.trim()) subs.push({ id: S.uid(), t: fs2.value.trim(), done: false });
-      const data = { kind: it.kind, title: it.title.trim(), date: it.date, time: it.date ? it.time : null, end: it.kind === 'event' && it.date ? it.end : null, area: it.area, subjectId: it.area === 'study' ? it.subjectId : null, small: it.kind === 'task' && !!it.small, subs: it.kind === 'task' ? subs.filter(x => x.t.trim()) : [] };
+      const data = { kind: it.kind, title: it.title.trim(), date: it.date, time: it.date ? it.time : null, end: it.date && it.time && it.end && it.end > it.time ? it.end : it.kind === 'event' && it.date ? it.end : null, area: it.area, subjectId: it.area === 'study' ? it.subjectId : null, small: it.kind === 'task' && !!it.small, subs: it.kind === 'task' ? subs.filter(x => x.t.trim()) : [] };
       if (item && series) {
         seriesChoice('Herhaling wijzigen', 'Alleen deze', 'Deze en alle volgende', false, all => {
           if (all) S.editSeriesFrom(item.id, data); else S.editItem(item.id, data);

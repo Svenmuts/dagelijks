@@ -22,7 +22,7 @@ export function itemRow(it, opts = {}) {
   const subj = it.subjectId && S.subject(it.subjectId);
   const isOver = it.kind === 'task' && !it.done && it.date && it.date < S.today();
   const sub = [
-    it.kind === 'event' && it.time ? `${it.time}${it.end ? '–' + it.end : ''}` : (it.time ? it.time : ''),
+    it.time ? `${it.time}${it.end ? '–' + it.end : ''}` : '',
     opts.showDate && it.date ? S.relDay(it.date) : '',
     isOver && !opts.showDate ? `Te laat · ${S.relDay(it.date)}` : '',
     it.room ? it.room : '',
@@ -64,7 +64,7 @@ function nowNext(d, tasks) {
   };
   const parts = [];
   if (cur) parts.push(rowOf('Nu', cur, `tot ${hhmm(endMin(cur))} · nog ${inMin(endMin(cur) - nm)}`, 'live'));
-  if (next) parts.push(rowOf('Straks', next, `${next.time} · over ${inMin(toMin(next.time) - nm)}`));
+  if (next) parts.push(rowOf('Straks', next, `${next.time}${next.end ? '–' + next.end : ''} · over ${inMin(toMin(next.time) - nm)}`));
   if (!parts.length) {
     const step = tasks.find(i => !i.done && !i.time);
     if (step) parts.push(rowOf('Volgende', step, 'Begin klein, 5 minuten is genoeg'));
