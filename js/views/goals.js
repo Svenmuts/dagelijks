@@ -52,11 +52,13 @@ function study() {
 
     <div class="section-title">Projecten <button class="link" data-newsubj>Nieuw</button></div>
     <div class="list">${st.subjects.map(s => {
-      const m = S.studyMinutes(days[0], days[6], s.id);
-      const all = S.studyMinutes('0000', '9999', s.id);
+      const pt = S.projectTasks(days[0], days[6], s.id), ptAll = S.projectTasks('0000', '9999', s.id);
+      const m = S.studyMinutes(days[0], days[6], s.id) + pt.min;
+      const all = S.studyMinutes('0000', '9999', s.id) + ptAll.min;
+      const wk = [m ? S.fmtMin(m) : '', pt.n ? `${pt.n} ${pt.n === 1 ? 'taak' : 'taken'} af` : ''].filter(Boolean).join(' · ');
       return `<button class="row" data-subj="${s.id}">
         <span class="ic" style="--c:${s.color}">${s.id === 'mls' ? icon.sparkle : s.id === 'werk' ? icon.cal : s.id === 'algemeen' ? icon.target : icon.book}</span>
-        <div class="main"><div class="title">${esc(s.name)}</div><div class="sub">${m ? S.fmtMin(m) + ' deze week' : 'Deze week nog niet'} · ${S.hours1(all)} uur totaal</div></div>
+        <div class="main"><div class="title">${esc(s.name)}</div><div class="sub">${wk ? wk + ' deze week' : 'Deze week nog niets'} · ${S.hours1(all)} uur totaal</div></div>
         ${icon.chev}</button>`;
     }).join('') || '<div class="empty">Nog geen projecten.</div>'}</div>`;
 }

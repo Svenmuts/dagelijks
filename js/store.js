@@ -391,6 +391,12 @@ export function addSession(subjectId, minutes) {
 export const studyMinutes = (from, to, subjectId) => state.sessions
   .filter(s => s.date >= from && s.date <= to && (!subjectId || s.subjectId === subjectId))
   .reduce((a, s) => a + s.minutes, 0);
+// afgevinkte taken van een project (met hun tijd als ze een begin- en eindtijd hebben)
+export function projectTasks(from, to, subjectId) {
+  const list = state.items.filter(i => i.kind === 'task' && i.done && i.subjectId === subjectId && (() => { const d = i.date || (i.doneAt ? iso(new Date(i.doneAt)) : null); return d && d >= from && d <= to; })());
+  const min = list.reduce((a, i) => { if (!i.time || !i.end) return a; const [h1, m1] = i.time.split(':').map(Number), [h2, m2] = i.end.split(':').map(Number); return a + Math.max(0, h2 * 60 + m2 - h1 * 60 - m1); }, 0);
+  return { n: list.length, min };
+}
 export const subject = id => state.subjects.find(s => s.id === id);
 export function toggleDeadline(id) {
   const d = state.deadlines.find(x => x.id === id); if (!d) return;
