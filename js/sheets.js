@@ -1,6 +1,7 @@
 import * as S from './store.js';
 import { esc, sheet, icon, segmented, toast, confirmSheet, checkbox, confetti, $, $$ } from './ui.js';
 import { calItem, calDeadline, homeworkSheet } from './more.js';
+import { workoutSummary } from './polish.js';
 
 const areaChips = sel => Object.entries(S.AREAS).map(([k, a]) =>
   `<button class="chip ${sel === k ? 'on' : ''}" style="--c:${a.color}" data-area="${k}"><span class="dot" style="--c:${a.color}"></span>${a.name}</button>`).join('');
@@ -15,7 +16,7 @@ export function itemSheet({ item, date, kind, time, preset } = {}) {
   const t = S.today();
   let subs = (it.subs || []).map(x => ({ ...x }));
   const saveSubs = () => { if (item) S.editItem(item.id, { subs: subs.filter(x => x.t.trim()).map(x => ({ ...x })) }); };
-  const when = () => it.date === null ? 'later' : it.date === t ? 'today' : it.date === S.addDays(t, 1) ? 'tomorrow' : 'pick';
+  const when = () => it.date === null ? 'later' : it.date === t && it.evening && it.kind === 'task' ? 'evening' : it.date === t ? 'today' : it.date === S.addDays(t, 1) ? 'tomorrow' : 'pick';
   const series = item ? S.seriesOf(item) : null;
   let repeat = series ? series.rule : '';
 
@@ -28,7 +29,7 @@ export function itemSheet({ item, date, kind, time, preset } = {}) {
       </div>
       <div class="form-label">Wanneer</div>
       <div class="chips" style="margin-bottom:10px">
-        ${[['today', 'Vandaag'], ['tomorrow', 'Morgen'], ['pick', 'Datum…'], ...(it.kind === 'task' ? [['later', 'Later']] : [])]
+        ${[['today', 'Vandaag'], ...(it.kind === 'task' ? [['evening', 'Vanavond']] : []), ['tomorrow', 'Morgen'], ['pick', 'Datum…'], ...(it.kind === 'task' ? [['later', 'Later']] : [])]
           .map(([k, l]) => `<button class="chip ${w === k ? 'on' : ''}" data-when="${k}">${l}</button>`).join('')}
       </div>
       <div class="form-group">
@@ -42,7 +43,7 @@ export function itemSheet({ item, date, kind, time, preset } = {}) {
       <div class="form-label">Hoort bij</div>
       <div class="chips" style="margin-bottom:12px">${areaChips(it.area)}</div>
       ${it.area === 'study' ? `<div class="form-group"><label class="field"><span>Project</span><select id="f-subj"><option value="">Geen</option>${subjectOptions(it.subjectId)}</select></label></div>` : ''}
-      ${it.kind === 'task' ? `<div class="form-group"><div class="field"><span>Klein klusje <small class="muted">· max 15 min</small></span><button class="switch ${it.small ? 'on' : ''}" data-small aria-label="Klein klusje" style="margin-left:auto"></button></div></div>` : ''}
+      ${it.kind === 'task' ? `<div class="form-group"><div class="field"><span><span class="star-ic">★</span> Belangrijk</span><button class="switch ${it.star ? 'on' : ''}" data-star aria-label="Belangrijk" style="margin-left:auto"></button></div><div class="field"><span>Klein klusje <small class="muted">· max 15 min</small></span><button class="switch ${it.small ? 'on' : ''}" data-small aria-label="Klein klusje" style="margin-left:auto"></button></div></div>` : ''}
       ${it.kind === 'task' ? `<div class="form-label">Subtaken${subs.length ? ` <small>${subs.filter(x => x.done).length}/${subs.length}</small>` : ''}</div>
       <div class="form-group subs">
         ${subs.map(x => `<div class="field sub-row ${x.done ? 'done' : ''}"><button data-subt="${x.id}" aria-label="${x.done ? 'Terugzetten' : 'Afvinken'}">${checkbox(x.done, 'var(--blue)')}</button><input data-subi="${x.id}" value="${esc(x.t)}" autocomplete="off" enterkeyhint="done"><button class="sub-x" data-subx="${x.id}" aria-label="Verwijder subtaak">${icon.x}</button></div>`).join('')}
@@ -67,11 +68,13 @@ export function itemSheet({ item, date, kind, time, preset } = {}) {
     $$('[data-segval]', el).forEach(b => b.onclick = () => { it.kind = b.dataset.segval; if (it.kind === 'event' && it.date === null) it.date = t; render(el); });
     $$('[data-when]', el).forEach(b => b.onclick = () => {
       const k = b.dataset.when;
-      it.date = k === 'today' ? t : k === 'tomorrow' ? S.addDays(t, 1) : k === 'later' ? null : (it.date && it.date !== t ? it.date : S.addDays(t, 2));
+      it.evening = k === 'evening';
+      it.date = k === 'today' || k === 'evening' ? t : k === 'tomorrow' ? S.addDays(t, 1) : k === 'later' ? null : (it.date && it.date !== t ? it.date : S.addDays(t, 2));
       render(el);
       if (k === 'pick') { const f = $('#f-date', el); f?.showPicker?.(); }
     });
     $$('[data-area]', el).forEach(b => b.onclick = () => { it.area = b.dataset.area; render(el); });
+    const sr = $('[data-star]', el); if (sr) sr.onclick = () => { it.star = !it.star; sr.classList.toggle('on', it.star); };
     const sm = $('[data-small]', el); if (sm) sm.onclick = () => { it.small = !it.small; sm.classList.toggle('on', it.small); };
     const fsub = $('#f-sub', el);
     if (fsub) fsub.onkeydown = e => {
@@ -83,7 +86,7 @@ export function itemSheet({ item, date, kind, time, preset } = {}) {
     $$('[data-subx]', el).forEach(b => b.onclick = () => { subs = subs.filter(y => y.id !== b.dataset.subx); saveSubs(); render(el); });
     $$('[data-subi]', el).forEach(i => { i.oninput = () => { subs.find(y => y.id === i.dataset.subi).t = i.value; }; i.onchange = saveSubs; i.onkeydown = e => { if (e.key === 'Enter') i.blur(); }; });
     const dup = $('[data-dup]', el);
-    if (dup) dup.onclick = () => { closeRef(); setTimeout(() => itemSheet({ preset: { copy: true, kind: it.kind, title: it.title, date: it.date, time: it.time, end: it.end, area: it.area, subjectId: it.subjectId, small: it.small, subs: subs.map(x => ({ ...x, id: S.uid(), done: false })) } }), 320); };
+    if (dup) dup.onclick = () => { closeRef(); setTimeout(() => itemSheet({ preset: { copy: true, kind: it.kind, title: it.title, date: it.date, time: it.time, end: it.end, area: it.area, subjectId: it.subjectId, small: it.small, star: it.star, evening: it.evening, subs: subs.map(x => ({ ...x, id: S.uid(), done: false })) } }), 320); };
     const ical = $('[data-ical]', el); if (ical) ical.onclick = () => calItem({ ...item, ...it });
     const del = $('[data-del]', el);
     if (del) del.onclick = () => {
@@ -102,7 +105,7 @@ export function itemSheet({ item, date, kind, time, preset } = {}) {
     onRight(el) {
       if (!it.title.trim()) return false;
       const fs2 = $('#f-sub', el); if (fs2?.value.trim()) subs.push({ id: S.uid(), t: fs2.value.trim(), done: false });
-      const data = { kind: it.kind, title: it.title.trim(), date: it.date, time: it.date ? it.time : null, end: it.date && it.time && it.end && it.end > it.time ? it.end : it.kind === 'event' && it.date ? it.end : null, area: it.area, subjectId: it.area === 'study' ? it.subjectId : null, small: it.kind === 'task' && !!it.small, subs: it.kind === 'task' ? subs.filter(x => x.t.trim()) : [] };
+      const data = { kind: it.kind, title: it.title.trim(), date: it.date, time: it.date ? it.time : null, end: it.date && it.time && it.end && it.end > it.time ? it.end : it.kind === 'event' && it.date ? it.end : null, area: it.area, subjectId: it.area === 'study' ? it.subjectId : null, small: it.kind === 'task' && !!it.small, star: it.kind === 'task' && !!it.star, evening: it.kind === 'task' && !!it.evening && it.date === t, subs: it.kind === 'task' ? subs.filter(x => x.t.trim()) : [] };
       if (item && series) {
         seriesChoice('Herhaling wijzigen', 'Alleen deze', 'Deze en alle volgende', false, all => {
           if (all) S.editSeriesFrom(item.id, data); else S.editItem(item.id, data);
@@ -582,9 +585,8 @@ export function gymSheet(opts = {}) {
       if (!exercises.length) { toast('Voeg minstens één oefening toe', '🏋️'); return false; }
       const draft = { id: '_new', type: 'gym', title: w.title.trim() || 'Fitness', exercises, min: w.min, date: S.today() };
       const prs = S.newRecords(draft);
-      S.addWorkout({ type: 'gym', title: draft.title, exercises, min: w.min, routineId: w.routineId });
-      if (prs.length) { confetti(); setTimeout(() => toast(`Nieuw record: ${prs.join(', ')}`, '🏆'), 250); }
-      else toast('Training gelogd. Sterk bezig!', '💪');
+      const wk = S.addWorkout({ type: 'gym', title: draft.title, exercises, min: w.min, routineId: w.routineId });
+      setTimeout(() => workoutSummary(wk, prs), 380);
     },
   });
 }
@@ -664,9 +666,8 @@ export function runSheet() {
       if (!km || !min) { toast('Vul afstand en tijd in', '🏃'); return false; }
       const run = { id: '_new', type: 'run', title: 'Hardlopen', km, min: Math.round(min * 10) / 10, note: r.note.trim(), exercises: [], date: S.today() };
       const prs = S.newRecords(run);
-      S.addWorkout({ type: 'run', title: 'Hardlopen', km, min: run.min, note: run.note, exercises: [] });
-      if (prs.length) { confetti(); setTimeout(() => toast(`Nieuw record: ${prs.join(', ')}`, '🏆'), 250); }
-      else toast(`${String(km).replace('.', ',')} km gelopen. Lekker!`, '🏃');
+      const wk = S.addWorkout({ type: 'run', title: 'Hardlopen', km, min: run.min, note: run.note, exercises: [] });
+      setTimeout(() => workoutSummary(wk, prs), 380);
     },
   });
 }

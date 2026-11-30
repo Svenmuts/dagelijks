@@ -1,4 +1,5 @@
 import * as S from './store.js';
+import { initMiniHead } from './polish.js';
 import { icon, toast, confetti } from './ui.js';
 import * as Today from './views/today.js';
 import * as Agenda from './views/agenda.js';
@@ -17,6 +18,7 @@ const TABS = [
   ['profile', 'Profiel', icon.person, Profile],
 ];
 const view = document.getElementById('view');
+const miniUpd = initMiniHead(view);
 const bar = document.getElementById('tabbar');
 let current = null;
 const scrolls = {};
@@ -37,6 +39,7 @@ function go(name, keepScroll = false) {
   const idx = TABS.findIndex(t => t[0] === current);
   bar.querySelector('.tab-ind').style.transform = `translateX(${idx * 100}%)`;
   try { sessionStorage.setItem('tab', current); } catch { }
+  requestAnimationFrame(miniUpd);
 }
 
 bar.innerHTML = '<span class="tab-ind" aria-hidden="true"></span>' + TABS.map(([k, l, ic]) => `<button class="tab" data-tab="${k}" aria-label="${l}">${ic}<span>${l}</span></button>`).join('');

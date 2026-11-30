@@ -6,6 +6,8 @@ import { swipeWrap, bindSwipe, quickBar, bindQuick, toggleWithUndo, doExport, ba
 import { showLater } from './agenda.js';
 import { planDaySheet, cleanupSheet, reviewSheet, reviewDue, bdaySheet, bdayLine, inDaysTxt } from '../extras.js';
 import { searchSheet, listsSheet, openListCount, eveningSheet, eveningDue } from '../more.js';
+import { emojiFor, rings, dayTimeline, workload, bindHabitHold, hold } from '../polish.js';
+import { toast } from '../ui.js';
 
 const ENERGY = ['', '😴', '🥱', '🙂', '😊', '⚡'];
 // De ochtend-check-in kan alleen tot 11:00.
@@ -36,12 +38,12 @@ export function itemRow(it, opts = {}) {
   if (it.kind === 'event') {
     html = `<button class="row" data-edit="${it.id}" style="--inset:16px">
       <span class="ev-bar" style="--c:${it.work && subj ? subj.color : a.color}"></span>
-      <div class="main"><div class="title">${esc(it.title)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>
+      <div class="main"><div class="title">${(e => e ? `<span class="t-em">${e}</span>` : '')(emojiFor(it.title))}${esc(it.title)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>
       <span class="tag" style="--c:${it.work && subj ? subj.color : a.color}">${it.lesson ? (it.work ? 'Werk' : 'Les') : 'Afspraak'}</span></button>`;
   } else html = `<div class="row ${it.done ? 'done' : ''} ${isOver ? 'overdue' : ''} ${S.isRecent(it.id) ? 'pop' : ''}" data-edit="${it.id}" role="button" tabindex="0">
     <button data-toggle="${it.id}" aria-label="${it.done ? 'Markeer als open' : 'Afvinken'}">${checkbox(it.done, a.color)}</button>
-    <div class="main"><div class="title">${esc(it.title)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>
-    <span class="dot" style="--c:${a.color}"></span>
+    <div class="main"><div class="title">${(e => e ? `<span class="t-em">${e}</span>` : '')(emojiFor(it.title))}${esc(it.title)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>
+    ${it.star && !it.done ? `<span class="star-ic" aria-label="Belangrijk">★</span>` : `<span class="dot" style="--c:${a.color}"></span>`}
   </div>`;
   return opts.swipe === false || it.lesson ? html : swipeWrap(it, html);
 }
@@ -101,7 +103,9 @@ export function render(root) {
   const energy = ci?.energy || 3;
   const heavy = i => i.area === 'study' || i.area === 'work';
   const rank = i => energy <= 2 ? (i.small ? 0 : 1) : energy >= 4 ? (i.small ? 1 : heavy(i) ? 0 : 0.5) : 0;
-  const openTasks = [...late, ...tasks.filter(t => !t.done)].map((t, n) => [t, n]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]);
+  const allOpen = [...late, ...tasks.filter(t => !t.done)].map((t, n) => [t, n]).sort((a, b) => (b[0].star ? 1 : 0) - (a[0].star ? 1 : 0) || rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]);
+  const openTasks = allOpen.filter(t => !(t.evening && t.date === d));
+  const eveTasks = allOpen.filter(t => t.evening && t.date === d);
   const energyTip = openTasks.length > 1 && ci ? (energy <= 2 ? (openTasks.some(i => i.small) ? 'Weinig energie: begin met iets kleins 🌱' : 'Weinig energie: kies één ding en doe 5 minuten 🌱') : energy >= 4 && openTasks.some(heavy) ? 'Veel energie: pak eerst het zware werk 💪' : '') : '';
   const unplanned = tasks.filter(i => !i.done && !i.time).length;
   const review = reviewDue();
@@ -111,6 +115,7 @@ export function render(root) {
   const due = S.habitsDue(d);
   const hDone = due.filter(h => S.habitDone(d, h.id)).length;
   const studied = S.studyMinutes(d, d);
+  const focusGoal = st.settings.focusGoal || 60;
   const totalAll = ds.total + due.length;
   const doneAll = ds.done + hDone;
   const pct = totalAll ? doneAll / totalAll : 0;
@@ -136,16 +141,17 @@ export function render(root) {
         <button class="pill-btn" data-checkin>Check-in doen</button>
       </section>` : `
       <section class="card summary">
-        ${ring(pct, 74, 8, ds.complete ? 'var(--green)' : 'var(--blue)', `${Math.round(pct * 100)}%`)}
+        ${rings([{ p: ds.total ? ds.done / ds.total : 0, c: 'var(--blue)' }, { p: due.length ? hDone / due.length : 0, c: 'var(--green)' }, { p: studied / focusGoal, c: 'var(--indigo)' }])}
         <div class="stats">
-          <div class="mini"><div class="k">Slaap</div><div class="v">${ci ? String(ci.sleep).replace('.', ',') + ' uur' : '–'}</div></div>
-          <div class="mini"><div class="k">Energie</div><div class="v">${ci ? ENERGY[ci.energy] || '🙂' : '–'}</div></div>
-          <div class="mini"><div class="k">Taken</div><div class="v">${ds.done}/${ds.total}</div></div>
-          <div class="mini"><div class="k">Focus</div><div class="v">${S.fmtMin(studied)}</div></div>
+          <div class="mini"><div class="k"><i class="kd" style="--c:var(--blue)"></i>Taken</div><div class="v">${ds.done}/${ds.total}</div></div>
+          <div class="mini"><div class="k"><i class="kd" style="--c:var(--green)"></i>Gewoontes</div><div class="v">${hDone}/${due.length}</div></div>
+          <div class="mini"><div class="k"><i class="kd" style="--c:var(--indigo)"></i>Focus</div><div class="v">${S.fmtMin(studied)}<small> / ${S.fmtMin(focusGoal)}</small></div></div>
+          <div class="mini"><div class="k">Slaap</div><div class="v">${ci ? String(ci.sleep).replace('.', ',') + 'u ' + (ENERGY[ci.energy] || '🙂') : '–'}</div></div>
         </div>
       </section>`}
 
     ${nn}
+    ${workload(d)}
     ${bdays.length ? `<section class="soft-card bday"><span class="e">🎂</span><div class="main">${bdays.map(b => `<button data-bd="${b.id}">${b.inDays === 0 ? `<b>${esc(bdayLine(b))} vandaag!</b>` : `<span>${esc(b.name)} ${inDaysTxt(b.inDays)} jarig${b.age ? ` (${b.age})` : ''}</span>`}</button>`).join('')}</div></section>` : ''}
     ${eveningDue() ? `<button class="soft-card evening" data-evening><span class="e">🌙</span><div class="main"><b>Dag afsluiten</b><span>${openTasks.length ? `${openTasks.length} open ${openTasks.length === 1 ? 'taak' : 'taken'} · ` : ''}zet morgen alvast klaar</span></div>${icon.chev}</button>` : ''}
     ${review ? `<button class="soft-card review" data-review><span class="e">📊</span><div class="main"><b>${S.dow(d) === 6 ? 'Je week in het kort' : 'Terugblik op vorige week'}</b><span>Kijk terug en zet volgende week klaar</span></div>${icon.chev}</button>` : ''}
@@ -165,14 +171,13 @@ export function render(root) {
       <span class="go">${st.focus ? 'Open' : 'Start'}</span>
     </button>
 
-    ${restEvents.length ? `
-      <div class="section-title">${nowNext.shown.length ? 'Verder vandaag' : 'Afspraken'}</div>
-      <div class="list">${restEvents.map(e => itemRow(e)).join('')}</div>` : ''}
+    ${dayTimeline(d)}
 
     <div class="section-title">Taken <span class="links">${unplanned ? '<button class="link" data-planday>Plan mijn dag</button>' : ''}<button class="link" data-add>Nieuw</button></span></div>
     ${energyTip ? `<p class="energy-tip">${energyTip}</p>` : ''}
     ${openTasks.length ? `<div class="list">${openTasks.map(t => itemRow(t)).join('')}</div>`
       : `<div class="list"><div class="empty"><span class="em">${doneTasks.length ? '✨' : '🌿'}</span>${doneTasks.length ? 'Alles van vandaag is af. Lekker bezig!' : 'Geen taken voor vandaag.<br>Typ hierboven of tik op + om iets toe te voegen.'}</div></div>`}
+    ${eveTasks.length ? `<div class="section-title">Vanavond 🌙</div><div class="list">${eveTasks.map(t => itemRow(t)).join('')}</div>` : ''}
     ${doneTasks.length ? `
       <button class="done-toggle ${ui.showDone ? 'open' : ''}" data-showdone aria-expanded="${ui.showDone}">${icon.check}<span>${doneTasks.length} afgerond</span>${icon.chev}</button>
       ${ui.showDone ? `<div class="list done-list">${doneTasks.map(t => itemRow(t)).join('')}</div>` : ''}` : ''}
@@ -207,20 +212,12 @@ export function render(root) {
     if (t.closest('[data-backupx]')) return S.update(s => { s.seen.backupSnooze = d; });
     if (t.closest('[data-showdone]')) { ui.showDone = !ui.showDone; return render(root); }
     const hb = t.closest('[data-habit]');
-    if (hb) return S.toggleHabit(d, hb.dataset.habit);
+    if (hb) { if (Date.now() - hold.at < 800) return; hb.classList.remove('nudge'); void hb.offsetWidth; hb.classList.add('nudge'); return toast('Houd even vast om af te vinken', '👆'); }
     if (t.closest('[data-newhabit]')) return habitSheet();
     const ed = t.closest('[data-edit]');
     if (ed) { const it = S.findItem(ed.dataset.edit); if (it) itemSheet({ item: it }); }
   };
-  // lang indrukken op een gewoonte = bewerken
-  root.querySelectorAll('[data-habit]').forEach(b => {
-    let tm;
-    b.addEventListener('touchstart', () => { tm = setTimeout(() => { tm = 'fired'; habitSheet(st.habits.find(h => h.id === b.dataset.habit)); }, 550); }, { passive: true });
-    const cancel = () => { if (tm !== 'fired') clearTimeout(tm); };
-    b.addEventListener('touchend', e => { if (tm === 'fired') { e.preventDefault(); tm = null; } else cancel(); });
-    b.addEventListener('touchmove', cancel, { passive: true });
-    b.addEventListener('contextmenu', e => e.preventDefault());
-  });
+  bindHabitHold(root, d);
 }
 
 // na de check-in meteen oude taken opruimen (zoals de ochtendreview in Things)

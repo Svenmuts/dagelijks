@@ -1,6 +1,7 @@
 // UX-hulpjes: thema, ongedaan maken, vegen op rijen, snel toevoegen, beloning laten vliegen.
 import * as S from './store.js';
 import { parseListAdd, addToList } from './more.js';
+import { bindHighlight } from './polish.js';
 import { esc, icon, toast, confirmSheet } from './ui.js';
 
 // ---------- thema (licht / donker / automatisch) ----------
@@ -159,7 +160,10 @@ export function parseQuick(text) {
 
   // datum
   let m;
+  let evening = false, star = false;
+  if (cut(/\s(!|belangrijk)\s/i)) star = true;
   if (cut(/\s(ooit|later)\s/i)) { date = null; later = true; }
+  else if (cut(/\svanavond\s/i)) { date = t; evening = true; }
   else if (cut(/\sovermorgen\s/i)) date = S.addDays(t, 2);
   else if (cut(/\smorgen\s/i)) date = S.addDays(t, 1);
   else if (cut(/\svandaag\s/i)) date = t;
@@ -207,7 +211,7 @@ export function parseQuick(text) {
 
   let title = s.replace(/\s+/g, ' ').trim().replace(/^(op|om)\s/i, '');
   title = title ? title[0].toUpperCase() + title.slice(1) : '';
-  return { title, date, time, end: kind === 'event' ? end : null, area, subjectId, kind, later };
+  return { title, date, time, end: kind === 'event' ? end : null, area, subjectId, kind, later, ...(star && kind === 'task' ? { star } : {}), ...(evening && kind === 'task' && !time ? { evening } : {}) };
 }
 
 // "verjaardag Tim 12 mei (1998)" of "Tim jarig 3/4"
@@ -238,13 +242,14 @@ export function quickChips(p) {
 export function quickBar(placeholder = 'Snel iets toevoegen…') {
   return `<form class="quick glass" data-quick autocomplete="off">
     <span class="qi">${icon.plus}</span>
-    <input type="text" enterkeyhint="done" placeholder="${esc(placeholder)}" aria-label="Snel toevoegen">
+    <span class="qwrap"><span class="qhl" aria-hidden="true"></span><input type="text" enterkeyhint="done" placeholder="${esc(placeholder)}" aria-label="Snel toevoegen" autocomplete="off" autocorrect="off" spellcheck="false"></span>
     <button type="submit" class="qgo" aria-label="Toevoegen">${icon.check}</button>
     <div class="qprev"></div></form>`;
 }
 export function bindQuick(root, opts = {}) {
   const f = root.querySelector('[data-quick]'); if (!f) return;
   const inp = f.querySelector('input'), prev = f.querySelector('.qprev');
+  bindHighlight(f);
   const upd = () => {
     const v = inp.value.trim();
     f.classList.toggle('has', !!v);

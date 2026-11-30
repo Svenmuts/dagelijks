@@ -14,7 +14,12 @@ export function searchSheet() {
   const draw = el => {
     const out = $('[data-results]', el);
     const s = q.trim().toLowerCase();
-    if (s.length < 2) { out.innerHTML = `<p class="muted center search-hint">Zoek in je taken, afspraken, subtaken, deadlines, verjaardagen, lijstjes en rooster.</p>`; return; }
+    if (s.length < 2) {
+      const stars = S.get().items.filter(i => i.star && !i.done).sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
+      out.innerHTML = `${stars.length ? `<div class="form-label"><span class="star-ic">★</span> Belangrijk</div><div class="list" style="margin-bottom:16px">${stars.map(i => `<button class="row" data-sitem="${i.id}" style="--inset:16px"><span class="s-ic star-ic">★</span><div class="main"><div class="title">${esc(i.title)}</div><div class="sub">${esc(i.date ? S.relDay(i.date) : 'Later')}</div></div>${icon.chev}</button>`).join('')}</div>` : ''}
+        <p class="muted center search-hint">Zoek in je taken, afspraken, subtaken, deadlines, verjaardagen, lijstjes en rooster.${stars.length ? '' : '<br>Tip: markeer taken als belangrijk (★), dan staan ze hier.'}</p>`;
+      return;
+    }
     const st = S.get(), t = S.today(), has = x => (x || '').toLowerCase().includes(s);
     const items = st.items.filter(i => has(i.title) || (i.subs || []).some(x => has(x.t)) || has(i.hw))
       .sort((a, b) => {
