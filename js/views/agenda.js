@@ -93,7 +93,7 @@ function dayView(t) {
           style="--c:${c};top:${b.s / 60 * HOUR + 13}px;height:${h}px;left:calc(56px + (100% - 60px) * ${b.col / b.cols});width:calc((100% - 60px) / ${b.cols} - 2px)">
           ${b.it.kind === 'task' ? `<button data-toggle="${b.it.id}" aria-label="Afvinken">${checkbox(b.it.done, c)}</button>` : ''}
           <div class="tx"><b>${esc(b.it.title)}</b>${h >= 40 ? `<span>${b.it.cancelled ? 'Valt uit' : `${b.it.time}${b.it.end ? '–' + b.it.end : ''}${b.it.room ? ' · ' + esc(b.it.room) : ''}`}</span>` : ''}</div>
-          ${b.it.cancelled ? '' : '<span class="grip" data-grip aria-hidden="true"></span>'}</div>`;
+          ${b.it.cancelled ? '' : `<span class="ev-move" data-move aria-label="Verslepen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>${h >= 40 ? '<span class="ev-size" data-grip aria-label="Langer of korter maken"></span>' : ''}`}</div>`;
       }).join('')}
       ${d === t ? `<div class="now" style="top:${nowMin / 60 * HOUR + 12}px"><span>${hhmm(nowMin)}</span></div>` : ''}
     </div>`;
@@ -274,6 +274,7 @@ export function render(root) {
     const bdb = tg.closest('[data-bd]'); if (bdb) return bdaySheet(S.get().birthdays.find(b => b.id === bdb.dataset.bd));
     const pl = tg.closest('[data-plan]');
     if (pl) return planSheet(pl.dataset.plan);
+    if (tg.closest('[data-move], [data-grip]') || Date.now() - dragAt < 400) return;
     const ed = tg.closest('[data-edit]');
     if (ed) { const it = S.findItem(ed.dataset.edit); if (it) itemSheet({ item: it }); return; }
     // tik op een leeg stuk tijdlijn = nieuwe afspraak op dat uur
@@ -286,7 +287,7 @@ export function render(root) {
   };
 }
 
-// ---------- blokken slepen (lang indrukken) en uitrekken (greep onderaan) ----------
+// ---------- blokken slepen (icoon rechtsboven) en uitrekken (hoekje rechtsonder) ----------
 let dragAt = 0;
 const SNAP = 15;
 function bindDrag(tl) {
@@ -294,7 +295,7 @@ function bindDrag(tl) {
   const reset = () => { clearTimeout(timer); timer = null; };
   tl.addEventListener('touchstart', e => {
     const ev = e.target.closest('.ev');
-    if (!ev || e.target.closest('[data-toggle]') || e.touches.length > 1) return;
+    if (!ev || !e.target.closest('[data-move], [data-grip]') || e.touches.length > 1) return;
     const it = S.findItem(ev.dataset.edit); if (!it || !it.time || it.cancelled) return;
     const s0 = toMin(it.time);
     let e0 = it.end ? toMin(it.end) : s0 + (it.kind === 'event' ? 60 : 30);
@@ -307,8 +308,9 @@ function bindDrag(tl) {
       label();
     };
     st = { ev, it, s0, e0, y0: e.touches[0].clientY, x0: e.touches[0].clientX, mode: null, ns: s0, ne: e0, begin };
-    if (e.target.closest('[data-grip]')) begin('resize');
-    else timer = setTimeout(() => { timer = null; if (st) begin('move'); }, 380);
+    if (e.target.closest('[data-move]')) begin('move');
+    else if (e.target.closest('[data-grip]')) begin('resize');
+    else st = null; // gewoon scrollen over een blok verschuift niks
   }, { passive: true });
   const label = () => { const t = st.ev.querySelector('.drag-t'); if (t) t.textContent = `${hhmm(st.ns)}–${hhmm(st.ne)}`; };
   tl.addEventListener('touchmove', e => {

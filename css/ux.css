@@ -562,3 +562,14 @@ html.dark .day-pick button:not(.on) { background: #1C1C1E; }
 .top-ex span { padding: 5px 10px; border-radius: 99px; background: var(--fill); font-size: calc(13 * var(--u)); }
 .top-ex b { color: var(--orange); margin-left: 2px; }
 .rp-edit { color: var(--blue); font-size: calc(15 * var(--u)); font-weight: 500; }
+
+/* agenda: alleen slepen via het icoon rechtsboven, uitrekken via het hoekje rechtsonder */
+.ev .tx { padding-right: 26px; }
+.ev-move { position: absolute; top: 0; right: 0; width: 34px; height: 34px; display: grid; place-items: center; z-index: 3; touch-action: none; color: var(--c); }
+.ev-move svg { width: 15px; height: 15px; padding: 3px; box-sizing: content-box; border-radius: 7px; background: color-mix(in srgb, var(--c) 16%, transparent); }
+.ev.short .ev-move { height: 100%; max-height: 34px; }
+.ev.short .ev-move svg { width: 12px; height: 12px; padding: 2px; }
+.ev-size { position: absolute; right: 0; bottom: -4px; width: 34px; height: 22px; z-index: 3; touch-action: none; }
+.ev-size::after { content: ""; position: absolute; right: 8px; bottom: 9px; width: 10px; height: 10px; border-right: 2.5px solid var(--c); border-bottom: 2.5px solid var(--c); border-radius: 0 0 4px 0; opacity: .6; }
+.ev.dragging .ev-move svg { background: var(--c); color: #fff; }
+.ev.done .ev-move, .ev.done .ev-size { opacity: .5; }
