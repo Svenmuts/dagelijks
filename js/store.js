@@ -47,7 +47,7 @@ export const BUILDINGS = {
 export const AREA_BUILDING = { plan: 'office', study: 'school', sport: 'gym' };
 export const AREAS = {
   plan:  { name: 'Planning', color: '#007AFF' },
-  study: { name: 'Studie', color: '#5856D6' },
+  study: { name: 'Project', color: '#5856D6' },
   sport: { name: 'Sport', color: '#FF9500' },
 };
 export const LEVELS = [0, 40, 120, 260, 460, 720, 1050]; // xp-grens per level (0 = bouwplaats)
@@ -71,10 +71,29 @@ export const DECOR = [
 export const DECOR_SLOTS = 16;
 
 // ---------- standaarddata ----------
+export const DEFAULT_PROJECTS = [
+  { id: 'school', name: 'School', color: '#5856D6' },
+  { id: 'mls', name: 'Mutsaerslichtshows', color: '#FF9500' },
+  { id: 'algemeen', name: 'Algemeen', color: '#30B0C7' },
+];
+// v1 had losse vakken; die gaan nu allemaal op in "School"
+function migrate(s) {
+  if ((s.v || 1) >= 2) return false;
+  const OLD = ['geluid', 'licht', 'podium', 'video'];
+  const map = id => OLD.includes(id) ? 'school' : id;
+  s.subjects = [...DEFAULT_PROJECTS.map(p => ({ ...p })), ...(s.subjects || []).filter(x => !OLD.includes(x.id) && !DEFAULT_PROJECTS.some(p => p.id === x.id))];
+  (s.sessions || []).forEach(x => x.subjectId = map(x.subjectId));
+  (s.deadlines || []).forEach(x => x.subjectId = map(x.subjectId));
+  (s.items || []).forEach(x => { if (x.subjectId) x.subjectId = map(x.subjectId); });
+  (s.series || []).forEach(x => { if (x.tpl?.subjectId) x.tpl.subjectId = map(x.tpl.subjectId); });
+  if (s.focus?.subjectId) s.focus.subjectId = map(s.focus.subjectId);
+  s.v = 2;
+  return true;
+}
 const fresh = () => {
   const t = today();
   return {
-    v: 1,
+    v: 2,
     created: t,
     settings: { name: 'Sven', notifications: false, focusMinutes: 25, theme: 'auto' },
     items: [],        // {id,title,kind:'task'|'event',date,time,end,area,done,doneAt,top,subjectId,seriesId}
@@ -86,12 +105,7 @@ const fresh = () => {
     ],
     habitLog: {},     // datum -> [habitId]
     checkins: {},     // datum -> {sleep, energy, at}
-    subjects: [
-      { id: 'geluid', name: 'Geluid', color: '#5856D6' },
-      { id: 'licht', name: 'Licht', color: '#FF9500' },
-      { id: 'podium', name: 'Podiumtechniek', color: '#34C759' },
-      { id: 'video', name: 'Video', color: '#FF2D55' },
-    ],
+    subjects: DEFAULT_PROJECTS.map(p => ({ ...p })), // projecten: waar je focustijd naartoe gaat
     deadlines: [],    // {id,subjectId,title,date,done}
     sessions: [],     // {id,subjectId,minutes,date,at}
     workouts: [],     // {id,date,type:'gym'|'run',title,exercises:[{name,sets:[{reps,kg}]}],km,min,note}
@@ -119,6 +133,7 @@ function load() {
       for (const k of Object.keys(f)) if (s[k] === undefined) s[k] = f[k];
       s.settings = { ...f.settings, ...s.settings };
       s.city = { ...f.city, ...s.city, b: { ...f.city.b, ...s.city.b } };
+      if (migrate(s)) try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { }
       return s;
     }
   } catch (e) { console.warn('load', e); }

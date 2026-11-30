@@ -30,7 +30,7 @@ export function render(root) {
     <section class="card profile-card">
       <div class="avatar">${esc((st.settings.name || '?')[0].toUpperCase())}</div>
       <div><div class="n">${esc(st.settings.name)}</div><div class="s">${streak ? `🔥 ${streak} ${streak === 1 ? 'dag' : 'dagen'} op rij actief` : 'Begin vandaag je reeks'}</div>
-      <div class="s">${S.hours1(totalStudy)} uur gestudeerd · ${st.workouts.length} trainingen</div></div>
+      <div class="s">${S.hours1(totalStudy)} uur gefocust · ${st.workouts.length} trainingen</div></div>
     </section>
 
     <div class="section-title">Statistieken</div>
@@ -38,7 +38,7 @@ export function render(root) {
       <div class="arrows"><button data-wk="-1" aria-label="Vorige week">${icon.left}</button>
       <button data-wk="1" aria-label="Volgende week" ${isThis ? 'disabled style="opacity:.3"' : ''}>${icon.right}</button></div></div>
     <section class="card">
-      <div class="chart-head"><div><div class="k">Studie-uren</div><div class="big">${S.hours1(studyTotal)}<small> uur</small></div></div></div>
+      <div class="chart-head"><div><div class="k">Focus-uren</div><div class="big">${S.hours1(studyTotal)}<small> uur</small></div></div></div>
       ${weekBars(studyVals, 'var(--indigo)', t)}
       ${perSubject.length ? `<div class="mt">${perSubject.map(x => `<div style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:calc(14 * var(--u))">
         <span class="dot" style="--c:${x.s.color}"></span><span style="flex:1">${esc(x.s.name)}</span><span class="muted">${S.fmtMin(x.m)}</span></div>

@@ -24,14 +24,14 @@ function study() {
   return `
     <section class="card">
       <div class="chart-head">
-        <div><div class="k">Studie deze week</div><div class="big">${S.hours1(total)}<small> uur</small></div></div>
+        <div><div class="k">Focus deze week</div><div class="big">${S.hours1(total)}<small> uur</small></div></div>
         <div class="k" style="text-align:right">${lastWeek || total ? (diff >= 0 ? `▲ ${S.fmtMin(diff)}` : `▼ ${S.fmtMin(-diff)}`) + '<br>t.o.v. vorige week' : ''}</div>
       </div>
       ${weekBars(vals, 'var(--indigo)', t)}
     </section>
     <button class="focus-card mt" data-focus>
       <span class="ic">${icon.timer}</span>
-      <div><div class="t">${st.focus ? 'Focus loopt…' : 'Start focussessie'}</div><div class="s">Telt automatisch je studie-uren</div></div>
+      <div><div class="t">${st.focus ? 'Focus loopt…' : 'Start focussessie'}</div><div class="s">Telt automatisch je uren per project</div></div>
       <span class="go">${st.focus ? 'Open' : 'Start'}</span>
     </button>
 
@@ -44,17 +44,17 @@ function study() {
         <div class="main"><div class="title">${esc(x.title)}</div><div class="sub">${esc(s?.name || '')} · ${S.shortDate(x.date)}</div></div>
         <span class="tag" style="--c:${n <= 2 ? 'var(--red)' : n <= 7 ? 'var(--orange)' : 'var(--label-2)'}">${when}</span></div>`;
     }).join('')}${doneDls.map(x => `<div class="row done" data-dl="${x.id}" role="button"><button data-dltoggle="${x.id}">${checkbox(true, S.subject(x.subjectId)?.color)}</button><div class="main"><div class="title">${esc(x.title)}</div></div></div>`).join('')}</div>`
-      : `<div class="list"><div class="empty"><span class="em">🎯</span>Geen deadlines. Voeg je opdrachten en toetsen toe, dan zie je hoeveel tijd je nog hebt.</div></div>`}
+      : `<div class="list"><div class="empty"><span class="em">🎯</span>Geen deadlines. Voeg opdrachten, toetsen of klussen toe, dan zie je hoeveel tijd je nog hebt.</div></div>`}
 
-    <div class="section-title">Vakken <button class="link" data-newsubj>Nieuw</button></div>
+    <div class="section-title">Projecten <button class="link" data-newsubj>Nieuw</button></div>
     <div class="list">${st.subjects.map(s => {
       const m = S.studyMinutes(days[0], days[6], s.id);
       const all = S.studyMinutes('0000', '9999', s.id);
       return `<button class="row" data-subj="${s.id}">
-        <span class="ic" style="--c:${s.color}">${icon.book}</span>
+        <span class="ic" style="--c:${s.color}">${s.id === 'mls' ? icon.sparkle : s.id === 'algemeen' ? icon.target : icon.book}</span>
         <div class="main"><div class="title">${esc(s.name)}</div><div class="sub">${m ? S.fmtMin(m) + ' deze week' : 'Deze week nog niet'} · ${S.hours1(all)} uur totaal</div></div>
         ${icon.chev}</button>`;
-    }).join('') || '<div class="empty">Nog geen vakken.</div>'}</div>`;
+    }).join('') || '<div class="empty">Nog geen projecten.</div>'}</div>`;
 }
 
 function sport() {
@@ -109,8 +109,8 @@ function habits() {
 
 export function render(root) {
   root.innerHTML = `
-    <header class="head"><div><div class="eyebrow">Studie & sport</div><h1>Doelen</h1></div></header>
-    ${segmented([['study', 'Studie'], ['sport', 'Sport'], ['habits', 'Gewoontes']], ui.tab, 'tab')}
+    <header class="head"><div><div class="eyebrow">Focus & sport</div><h1>Doelen</h1></div></header>
+    ${segmented([['study', 'Focus'], ['sport', 'Sport'], ['habits', 'Gewoontes']], ui.tab, 'tab')}
     ${ui.tab === 'study' ? study() : ui.tab === 'sport' ? sport() : habits()}`;
 
   root.onclick = e => {

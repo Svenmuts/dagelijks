@@ -107,7 +107,7 @@ export function render(root) {
           <div class="mini"><div class="k">Slaap</div><div class="v">${ci ? String(ci.sleep).replace('.', ',') + ' uur' : '–'}</div></div>
           <div class="mini"><div class="k">Energie</div><div class="v">${ci ? ENERGY[ci.energy] || '🙂' : '–'}</div></div>
           <div class="mini"><div class="k">Gedaan</div><div class="v">${doneAll}/${totalAll}</div></div>
-          <div class="mini"><div class="k">Studie</div><div class="v">${S.fmtMin(studied)}</div></div>
+          <div class="mini"><div class="k">Focus</div><div class="v">${S.fmtMin(studied)}</div></div>
         </div>
       </section>`}
 
@@ -133,7 +133,7 @@ export function render(root) {
 
     <button class="focus-card" data-focus style="margin-top:22px">
       <span class="ic">${icon.timer}</span>
-      <div><div class="t">${st.focus ? (st.focus.break ? 'Pauze loopt…' : 'Focus loopt…') : 'Focussessie'}</div><div class="s">${studied ? `${S.fmtMin(studied)} gestudeerd vandaag` : 'Kies een vak en een tijd'}</div></div>
+      <div><div class="t">${st.focus ? (st.focus.break ? 'Pauze loopt…' : 'Focus loopt…') : 'Focussessie'}</div><div class="s">${studied ? `${S.fmtMin(studied)} gefocust vandaag` : 'Kies een project en een tijd'}</div></div>
       <span class="go">${st.focus ? 'Open' : 'Start'}</span>
     </button>
 

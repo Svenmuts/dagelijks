@@ -37,7 +37,7 @@ export function itemSheet({ item, date, kind, time } = {}) {
       </div>
       <div class="form-label">Hoort bij</div>
       <div class="chips" style="margin-bottom:12px">${areaChips(it.area)}</div>
-      ${it.area === 'study' ? `<div class="form-group"><label class="field"><span>Vak</span><select id="f-subj"><option value="">Geen</option>${subjectOptions(it.subjectId)}</select></label></div>` : ''}
+      ${it.area === 'study' ? `<div class="form-group"><label class="field"><span>Project</span><select id="f-subj"><option value="">Geen</option>${subjectOptions(it.subjectId)}</select></label></div>` : ''}
       <p class="foot-note" style="margin:0 4px 18px">Elke afgeronde taak laat je ${S.BUILDINGS[S.AREA_BUILDING[it.area]].name.toLowerCase()} groeien ${S.BUILDINGS[S.AREA_BUILDING[it.area]].emoji}</p>
       ${item ? `<button class="pill-btn full tinted" style="--c:var(--red)" data-del>${icon.trash} Verwijderen</button>` : ''}`;
     const ti = $('#f-title', el);
@@ -197,24 +197,24 @@ export function habitSheet(habit) {
   });
 }
 
-// ---------- Vak ----------
+// ---------- Project ----------
 const COLORS = ['#5856D6', '#FF9500', '#34C759', '#FF2D55', '#007AFF', '#30B0C7', '#AF52DE', '#A2845E'];
 export function subjectSheet(subj) {
   const s = subj ? { ...subj } : { name: '', color: COLORS[S.get().subjects.length % COLORS.length] };
   const render = el => {
     $('.body', el).innerHTML = `
-      <div class="form-group"><label class="field"><span class="dot" style="--c:${s.color};width:14px;height:14px"></span><input id="s-n" placeholder="Naam van het vak" value="${esc(s.name)}" autocomplete="off"></label></div>
+      <div class="form-group"><label class="field"><span class="dot" style="--c:${s.color};width:14px;height:14px"></span><input id="s-n" placeholder="Naam van het project" value="${esc(s.name)}" autocomplete="off"></label></div>
       <div class="form-label">Kleur</div>
       <div class="chips" style="margin-bottom:24px">${COLORS.map(c => `<button class="chip" data-col="${c}" aria-label="kleur" style="width:40px;padding:0;justify-content:center;background:${c};box-shadow:${s.color === c ? '0 0 0 3px #fff inset, 0 0 0 2px ' + c : 'none'}"></button>`).join('')}</div>
-      ${subj ? `<button class="pill-btn full tinted" style="--c:var(--red)" data-del>${icon.trash} Verwijder vak</button><p class="foot-note center">Je gelogde studie-uren blijven bewaard.</p>` : ''}`;
+      ${subj ? `<button class="pill-btn full tinted" style="--c:var(--red)" data-del>${icon.trash} Verwijder project</button><p class="foot-note center">Je gelogde uren blijven meetellen in je totaal.</p>` : ''}`;
     const n = $('#s-n', el); n.oninput = () => { s.name = n.value; $('[data-sheet=right]', el).disabled = !n.value.trim(); };
     $('[data-sheet=right]', el).disabled = !s.name.trim();
     $$('[data-col]', el).forEach(b => b.onclick = () => { s.color = b.dataset.col; render(el); });
-    const del = $('[data-del]', el); if (del) del.onclick = () => confirmSheet('Vak verwijderen?', `“${subj.name}” en de deadlines van dit vak verdwijnen.`, 'Verwijder', () => { closeRef(); S.update(st => { st.subjects = st.subjects.filter(x => x.id !== subj.id); st.deadlines = st.deadlines.filter(x => x.subjectId !== subj.id); }); });
+    const del = $('[data-del]', el); if (del) del.onclick = () => confirmSheet('Project verwijderen?', `“${subj.name}” en de deadlines van dit project verdwijnen.`, 'Verwijder', () => { closeRef(); S.update(st => { st.subjects = st.subjects.filter(x => x.id !== subj.id); st.deadlines = st.deadlines.filter(x => x.subjectId !== subj.id); }); });
   };
   let closeRef;
   sheet({
-    title: subj ? 'Vak' : 'Nieuw vak', right: 'Bewaar',
+    title: subj ? 'Project' : 'Nieuw project', right: 'Bewaar',
     onMount(el, close) { closeRef = close; render(el); },
     onRight() {
       if (!s.name.trim()) return false;
@@ -226,14 +226,14 @@ export function subjectSheet(subj) {
 // ---------- Deadline ----------
 export function deadlineSheet(dl) {
   const st = S.get();
-  if (!st.subjects.length) { toast('Voeg eerst een vak toe', '📚'); return; }
+  if (!st.subjects.length) { toast('Voeg eerst een project toe', '📁'); return; }
   const d = dl ? { ...dl } : { title: '', subjectId: st.subjects[0].id, date: S.addDays(S.today(), 7) };
   sheet({
     title: dl ? 'Deadline' : 'Nieuwe deadline', right: 'Bewaar',
     body: `
       <div class="form-group">
         <label class="field"><input id="d-t" placeholder="Bijv. Verslag lichtplan" value="${esc(d.title)}" autocomplete="off"></label>
-        <label class="field"><span>Vak</span><select id="d-s">${subjectOptions(d.subjectId)}</select></label>
+        <label class="field"><span>Project</span><select id="d-s">${subjectOptions(d.subjectId)}</select></label>
         <label class="field"><span>Inleveren op</span><input type="date" id="d-d" value="${d.date}"></label>
       </div>
       ${dl ? `<button class="pill-btn full tinted" style="--c:var(--red)" data-del>${icon.trash} Verwijder deadline</button>` : ''}`,

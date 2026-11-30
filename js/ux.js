@@ -104,9 +104,10 @@ document.addEventListener('touchstart', e => { if (openRow && !openRow.contains(
 const DAGEN = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
 const MND = ['jan', 'feb', 'mrt|maa', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
 const SPORT = /\b(gym|sportschool|fitness|hardlopen|rennen|training|trainen|sporten|workout)\b/i;
-const EVENTW = /\b(les|college|afspraak|meeting|werkcollege|tentamen|toets|repetitie|voorstelling|show|dienst)\b/i;
+const EVENTW = /\b(les|college|afspraak|meeting|werkcollege|tentamen|toets|repetitie|voorstelling|show|dienst|klant|opbouw)\b/i;
 const pad = n => String(n).padStart(2, '0');
 
+const x2 = (s, w) => s.replace(new RegExp(`(^|\\s)${w}(?=\\s|$)`, 'i'), ' ');
 export function parseQuick(text) {
   let s = ' ' + text.trim() + ' ';
   const t = S.today();
@@ -144,12 +145,19 @@ export function parseQuick(text) {
     const h = +m[1], mm = +(m[2] || m[3] || 0);
     if (h < 24 && mm < 60) time = `${pad(h)}:${pad(mm)}`;
   }
-  // vak of sport
+  // project of sport
   const words = s.toLowerCase();
-  const subj = S.get().subjects.find(x => new RegExp(`\\b${x.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(words));
+  const toks = words.split(/[^a-z0-9à-ÿ]+/).filter(w => w.length >= 3);
+  const projects = S.get().subjects;
+  const byId = id => projects.find(x => x.id === id);
+  let hit = null;
+  let subj = projects.find(x => { const n = x.name.toLowerCase(); hit = toks.find(w => w === n || (w.length >= 5 && n.startsWith(w)) || (x.id === 'mls' && w === 'mls')); return hit; });
+  // projectnaam zelf hoort niet in de titel ("mutsaers offerte maken" -> "Offerte maken"), behalve als er dan niets overblijft
+  if (subj && hit && x2(s, hit).trim()) s = x2(s, hit);
+  if (!subj && /\b(les|college|studie|school|huiswerk|toets|tentamen|opdracht|verslag|leren)\b/i.test(words)) subj = byId('school');
+  if (!subj && /\b(klant|offerte|factuur|opbouw|afbouw|klus|lichtshow)\b/i.test(words)) subj = byId('mls');
   if (subj) { area = 'study'; subjectId = subj.id; }
   else if (SPORT.test(words)) area = 'sport';
-  else if (/\b(studie|school|leren|huiswerk|opdracht|verslag)\b/i.test(words)) area = 'study';
   if (cut(/\s#?taak\s/i)) kind = 'task';
   else if (time && (EVENTW.test(words) || end)) kind = 'event';
   if (kind === 'event' && !end) { const [h, mm] = time.split(':').map(Number); const e = Math.min(23 * 60 + 59, h * 60 + mm + 60); end = `${pad(Math.floor(e / 60))}:${pad(e % 60)}`; }

@@ -1,4 +1,4 @@
-// Focustimer: kies vak + tijd. Loopt door op basis van tijdstempels, dus ook als je de app even sluit.
+// Focustimer: kies project + tijd. Loopt door op basis van tijdstempels, dus ook als je de app even sluit.
 import * as S from './store.js';
 import { esc, toast, confetti, $, $$ } from './ui.js';
 import { notify } from './notify.js';
@@ -49,7 +49,7 @@ function draw() {
       <div class="top"><button data-close>Sluit</button><span class="muted" style="font-size:calc(15 * var(--u))">Vandaag ${counter}</span></div>
       <div class="spacer" style="flex:.7"></div>
       ${dn.break ? `<div class="done-em">☕️</div><h2>Pauze voorbij</h2><div class="subj">Klaar voor de volgende ronde?</div>`
-        : `<div class="done-em">🎉</div><h2>Sessie klaar!</h2><div class="subj">${dn.minutes} min ${esc(dn.name)} · je school groeit 🏫</div>`}
+        : `<div class="done-em">🎉</div><h2>Sessie klaar!</h2><div class="subj">${dn.minutes} min ${esc(dn.name)} · je stad groeit 🏙️</div>`}
       <div class="sessions" aria-label="${ses.length} sessies vandaag">${ses.map((x, i) => `<i style="--c:${S.subject(x.subjectId)?.color || 'var(--indigo)'};animation-delay:${i * 60}ms"></i>`).join('')}</div>
       <div class="count">${ses.length === 1 ? 'Je eerste sessie van vandaag' : `${ses.length} sessies vandaag`}</div>
       <div class="spacer"></div>
@@ -65,7 +65,7 @@ function draw() {
         <div class="t"><b>${String(local.minutes).padStart(2, '0')}:00</b><span>minuten</span></div></div>
       <div class="picker"><button data-step="-5" aria-label="5 minuten minder">−</button><button data-step="5" aria-label="5 minuten meer">+</button></div>
       <div class="presets chips">${PRESETS.map(p => `<button class="chip ${p === local.minutes ? 'on' : ''}" data-preset="${p}">${p}</button>`).join('')}</div>
-      <div class="subjects"><div class="form-label center" style="margin-bottom:8px">Vak</div>
+      <div class="subjects"><div class="form-label center" style="margin-bottom:8px">Waar werk je aan?</div>
         <div class="chips">${st.subjects.map(s => `<button class="chip ${s.id === local.subjectId ? 'on' : ''}" data-subj="${s.id}" style="--c:${s.color}"><span class="dot" style="--c:${s.color}"></span>${esc(s.name)}</button>`).join('')}</div></div>
       <div class="spacer"></div>
       <div class="ctrl"><button class="pill-btn start" data-start>Start ${local.minutes} min</button></div>`;
@@ -113,7 +113,7 @@ function draw() {
       const done = (f.minutes * 60000 - left(f)) / 60000;
       S.update(s => { s.focus = null; });
       if (f.break) toast('Pauze gestopt', '☕️');
-      else if (done >= 1) { S.addSession(f.subjectId, done); toast(`${S.fmtMin(done)} bij ${S.subject(f.subjectId)?.name || 'studie'} opgeteld`, '📚'); }
+      else if (done >= 1) { S.addSession(f.subjectId, done); toast(`${S.fmtMin(done)} bij ${S.subject(f.subjectId)?.name || 'focus'} opgeteld`, '⏱️'); }
       else toast('Sessie gestopt', '⏹️');
       releaseWake();
       return draw();
@@ -122,7 +122,7 @@ function draw() {
 }
 
 function startSession() {
-  if (!local.subjectId) { toast('Voeg eerst een vak toe bij Doelen', '📚'); return; }
+  if (!local.subjectId) { toast('Voeg eerst een project toe bij Doelen', '📁'); return; }
   const now = Date.now();
   S.update(s => { s.focus = { subjectId: local.subjectId, minutes: local.minutes, startedAt: now, endsAt: now + local.minutes * 60000, pausedLeft: null }; s.settings.focusMinutes = local.minutes; });
   requestWake();
@@ -154,11 +154,11 @@ function finish(silent) {
     return;
   }
   S.addSession(f.subjectId, f.minutes);
-  const name = S.subject(f.subjectId)?.name || 'studie';
+  const name = S.subject(f.subjectId)?.name || 'focus';
   if (!silent) { confetti(); notify('Focussessie klaar 🎉', `${f.minutes} minuten ${name} gedaan. Neem even pauze.`); }
   local.subjectId = f.subjectId; local.minutes = f.minutes;
   if (el) { local.done = { minutes: f.minutes, name }; draw(); }
-  else toast(`Klaar! ${f.minutes} min ${name}. Je school groeit 🏫`, '🎉');
+  else toast(`Klaar! ${f.minutes} min ${name}. Je stad groeit 🏙️`, '🎉');
 }
 
 async function requestWake() { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { } }
