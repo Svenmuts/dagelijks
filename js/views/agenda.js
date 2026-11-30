@@ -103,7 +103,7 @@ function monthView(t) {
   return `
     <div class="cal-sticky">
       <div class="cal-top">
-        <button class="cal-back" data-year>${icon.left}<span>${y}</span></button>
+        <button class="cal-back cal-year" data-year aria-label="Kies een jaar en maand"><span>${y}</span><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1.5 1.5L6 6l4.5-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <div class="cal-actions">
           <button class="cal-link" data-later aria-label="Later">${icon.inbox}</button>
           <button class="cal-link" data-add aria-label="Nieuw">${icon.plus}</button>
@@ -204,7 +204,7 @@ export function render(root) {
     }
     if (tg.closest('[data-openday]')) { ui.mode = 'day'; ui.scrollTo = true; return render(root); }
     if (tg.closest('[data-month]')) { ui.mode = 'month'; ui.month = ui.sel.slice(0, 8) + '01'; root.scrollTop = 0; return render(root); }
-    if (tg.closest('[data-year]')) return; // jaarweergave: later
+    if (tg.closest('[data-year]')) return yearSheet(root);
     if (tg.closest('[data-later]')) { ui.mode = 'later'; root.scrollTop = 0; return render(root); }
     if (tg.closest('[data-backday]')) { ui.mode = 'day'; ui.scrollTo = true; return render(root); }
     if (tg.closest('[data-today]')) { go(t); ui.month = t.slice(0, 8) + '01'; ui.scrollTo = true; return render(root); }
@@ -282,6 +282,34 @@ function bindDrag(tl) {
   tl.addEventListener('touchend', end);
   tl.addEventListener('touchcancel', end);
   tl.addEventListener('contextmenu', e => { if (e.target.closest('.ev')) e.preventDefault(); });
+}
+
+// jaar en maand kiezen
+const MND = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+function yearSheet(root) {
+  const cur = S.parse(ui.month), now = new Date();
+  let year = cur.getFullYear();
+  const draw = el => {
+    const years = [];
+    for (let y = now.getFullYear() - 2; y <= now.getFullYear() + 4; y++) years.push(y);
+    $('.body', el).innerHTML = `
+      <div class="year-row">${years.map(y => `<button class="chip ${y === year ? 'on' : ''}" data-y="${y}" style="--c:var(--red)">${y}</button>`).join('')}</div>
+      <div class="month-grid">${MND.map((m, i) => {
+        const isCur = year === cur.getFullYear() && i === cur.getMonth(), isNow = year === now.getFullYear() && i === now.getMonth();
+        return `<button class="mg ${isCur ? 'sel' : ''} ${isNow ? 'now' : ''}" data-m="${i}">${m}</button>`;
+      }).join('')}</div>`;
+    $$('[data-y]', el).forEach(b => b.onclick = () => { year = +b.dataset.y; draw(el); el.querySelector('.year-row .on')?.scrollIntoView({ inline: 'center', block: 'nearest' }); });
+    $$('[data-m]', el).forEach(b => b.onclick = () => {
+      ui.month = S.iso(new Date(year, +b.dataset.m, 1));
+      ui.sel = year === now.getFullYear() && +b.dataset.m === now.getMonth() ? S.today() : ui.month;
+      ui.mode = 'month'; closeRef(); root.scrollTop = 0; render(root);
+    });
+  };
+  let closeRef;
+  sheet({
+    title: 'Ga naar', left: 'Sluit',
+    onMount(el, close) { closeRef = close; draw(el); requestAnimationFrame(() => el.querySelector('.year-row .on')?.scrollIntoView({ inline: 'center', block: 'nearest' })); },
+  });
 }
 
 function planSheet(id) {
