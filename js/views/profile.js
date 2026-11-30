@@ -3,6 +3,7 @@ import { esc, icon, toast, sheet, confirmSheet, segmented, $ } from '../ui.js';
 import { weekBars } from './goals.js';
 import * as N from '../notify.js';
 import { doExport } from '../ux.js';
+import { bdayListSheet } from '../extras.js';
 
 const ui = { week: null };
 
@@ -58,6 +59,7 @@ export function render(root) {
     <div class="list">
       <div class="row static theme-row"><span class="ic" style="--c:var(--indigo)">${icon.moon}</span><div class="main">Weergave</div>
         ${segmented([['auto', 'Auto'], ['light', 'Licht'], ['dark', 'Donker']], st.settings.theme || 'auto', 'theme')}</div>
+      <button class="row" data-bdays><span class="ic" style="--c:var(--pink)">🎂</span><div class="main">Verjaardagen</div><span class="trail">${st.birthdays.length || ''} ${icon.chev}</span></button>
       <button class="row" data-name><span class="ic" style="--c:var(--label-2)">${icon.person}</span><div class="main">Naam</div><span class="trail">${esc(st.settings.name)} ${icon.chev}</span></button>
       <div class="row static" data-notif role="switch" aria-checked="${st.settings.notifications}"><span class="ic" style="--c:var(--red)">${icon.bell}</span>
         <div class="main"><div class="title">Meldingen</div><div class="sub">Focustimer klaar, afspraak over 15 min</div></div>
@@ -80,6 +82,7 @@ export function render(root) {
     if (wkb && !wkb.disabled) { ui.week = S.addDays(ui.week, +wkb.dataset.wk * 7); return render(root); }
     const th = tg.closest('[data-seg="theme"] [data-segval]');
     if (th) return S.update(s => { s.settings.theme = th.dataset.segval; });
+    if (tg.closest('[data-bdays]')) return bdayListSheet();
     if (tg.closest('[data-name]')) return nameSheet();
     if (tg.closest('[data-notiftoggle]') || tg.closest('[data-notif]')) {
       if (st.settings.notifications) { N.disable(); toast('Meldingen uit', '🔕'); }

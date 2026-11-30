@@ -70,3 +70,4 @@ html.dark .ex-sug, html.dark .focus .bonus { color: #FFB340; background: rgba(25
 html.dark .focus .build { background: rgba(94, 92, 230, .16); }
 html.dark .focus .sounds button { background: rgba(255, 255, 255, .08); }
 html.dark .cl-btns button { background: #2C2C2E; }
+html.dark .soft-card.bday { background: rgba(255, 55, 95, .14); }

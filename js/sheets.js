@@ -354,7 +354,7 @@ export function deadlineSheet(dl) {
       ${dl ? (() => { const bl = S.blocksOf(dl.id).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)), dn = bl.filter(b => b.done).length;
         return `<div class="form-label">Voorbereiding</div><div class="list" style="margin-bottom:16px">
           ${bl.map(b => `<div class="row static" style="--inset:16px"><div class="main"><div class="title ${b.done ? 'muted' : ''}">${b.done ? '✓ ' : ''}${esc(S.relDay(b.date))} · ${b.time}–${b.end}</div></div></div>`).join('')}
-          <button class="row" data-plan style="--inset:16px"><span class="ic" style="--c:var(--indigo)">${icon.cal}</span><div class="main"><div class="title">${bl.length ? 'Meer blokjes plannen' : 'Studieblokjes plannen'}</div>${bl.length ? `<div class="sub">${dn}/${bl.length} gedaan</div>` : ''}</div>${icon.chev}</button></div>`; })() : ''}
+          <button class="row" data-plan style="--inset:16px"><span class="ic" style="--c:var(--indigo)">${icon.cal}</span><div class="main"><div class="title">${bl.length ? 'Meer blokjes plannen' : 'Plannen'}</div>${bl.length ? `<div class="sub">${dn}/${bl.length} gedaan</div>` : ''}</div>${icon.chev}</button></div>`; })() : ''}
       ${dl ? `<button class="pill-btn full tinted" style="--c:var(--red)" data-del>${icon.trash} Verwijder deadline</button>` : ''}`,
     onMount(el, close) {
       const t = $('#d-t', el);

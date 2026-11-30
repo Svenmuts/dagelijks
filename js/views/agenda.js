@@ -4,6 +4,7 @@ import { esc, icon, sheet, toast, checkbox, $, $$ } from '../ui.js';
 import { itemSheet } from '../sheets.js';
 import { itemRow } from './today.js';
 import { bindSwipe, toggleWithUndo } from '../ux.js';
+import { bdaySheet, bdayLine } from '../extras.js';
 
 const HOUR = 56; // px per uur
 const ui = { mode: 'day', sel: null, month: null, scrollTo: true, dir: 0 };
@@ -17,7 +18,7 @@ const colorOf = it => (it.area === 'study' && it.subjectId && S.subject(it.subje
 function dot(d) {
   const st = S.get();
   if (st.deadlines.some(x => x.date === d && !x.done)) return 'has dl';
-  return st.items.some(i => i.date === d) ? 'has' : '';
+  return st.items.some(i => i.date === d) || S.bdaysOn(d).length ? 'has' : '';
 }
 export function showLater() { ui.mode = 'later'; }
 const modes = () => `<div class="cal-modes">${[['day', 'Dag'], ['week', 'Week'], ['month', 'Maand']].map(([k, l]) => `<button class="${ui.mode === k ? 'on' : ''}" data-mode="${k}">${l}</button>`).join('')}</div>`;
@@ -57,6 +58,7 @@ function dayView(t) {
   const timed = its.filter(i => i.time);
   const allDay = its.filter(i => !i.time);
   const dls = st.deadlines.filter(x => x.date === d);
+  const bds = S.bdaysOn(d);
   const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
   const blocks = layoutBlocks([...timed, ...S.lessonsOn(d, true).filter(l => l.cancelled)]);
   const off = S.isOffDay(d);
@@ -73,7 +75,8 @@ function dayView(t) {
       ${modes()}
       ${strip(t)}
       <div class="cal-date ${ui.dir ? 'fade' : ''}">${cap(S.longDate(d))} ${S.parse(d).getFullYear()}${off ? ` · <span class="off">${esc(off.name || 'Vrij')}</span>` : ''}</div>
-    ${allDay.length || dls.length ? `<div class="cal-allday"><span class="lbl">${allDay.length ? 'taken' : 'deadline'}</span><div class="chips-col">
+    ${allDay.length || dls.length || bds.length ? `<div class="cal-allday"><span class="lbl">${allDay.length ? 'taken' : bds.length && !dls.length ? 'jarig' : 'deadline'}</span><div class="chips-col">
+      ${bds.map(b => `<div class="ad" style="--c:var(--pink)" data-bd="${b.id}">🎂 <span>${esc(bdayLine(b))}</span></div>`).join('')}
       ${dls.map(x => { const sj = S.subject(x.subjectId); return `<div class="ad ${x.done ? 'done' : ''}" style="--c:var(--red)">🎯 ${esc(x.title)}${sj ? ` · ${esc(sj.name)}` : ''}</div>`; }).join('')}
       ${allDay.map(i => `<div class="ad ${i.done ? 'done' : ''} ${i.kind}" style="--c:${colorOf(i)}" data-edit="${i.id}">
         ${i.kind === 'task' ? `<button data-toggle="${i.id}" aria-label="Afvinken">${checkbox(i.done, colorOf(i))}</button>` : ''}<span>${esc(i.title)}</span></div>`).join('')}
@@ -105,6 +108,7 @@ function monthView(t) {
   for (let w = startD; w <= lastDay; w = S.addDays(w, 7)) for (let i = 0; i < 7; i++) days.push(S.addDays(w, i));
   const its = S.itemsOn(ui.sel);
   const dls = S.get().deadlines.filter(x => x.date === ui.sel);
+  const bds = S.bdaysOn(ui.sel);
   return `
     <div class="cal-sticky">
       <div class="cal-top">
@@ -126,12 +130,15 @@ function monthView(t) {
       }).join('')}
     </div>
     <div class="cal-list-h">${cap(S.longDate(ui.sel))}</div>
-    ${its.length || dls.length ? `<div class="list">
+    ${its.length || dls.length || bds.length ? `<div class="list">
+      ${bds.map(bdRow).join('')}
       ${dls.map(x => `<div class="row static" style="--inset:16px"><span class="ic" style="--c:var(--red)">${icon.flag}</span><div class="main"><div class="title">${esc(x.title)}</div><div class="sub">Deadline</div></div></div>`).join('')}
       ${its.map(i => itemRow(i)).join('')}</div>`
       : `<div class="list"><div class="empty">Geen activiteiten</div></div>`}
     <button class="cal-open" data-openday>Open dagweergave ${icon.chev}</button>`;
 }
+
+const bdRow = b => `<button class="row" data-bd="${b.id}" style="--inset:16px"><span class="bd-e">🎂</span><div class="main"><div class="title">${esc(bdayLine(b))}</div><div class="sub">Verjaardag</div></div></button>`;
 
 // ---------- week ----------
 function weekView(t) {
@@ -155,10 +162,12 @@ function weekView(t) {
       ${days.map(d => {
         const its = S.itemsOn(d).sort((x, y) => (x.time || '99').localeCompare(y.time || '99'));
         const dls = st.deadlines.filter(x => x.date === d && !x.done);
+        const bds = S.bdaysOn(d);
         const off = S.isOffDay(d);
         return `<button class="wk-h ${d === t ? 'today' : ''} ${d < t ? 'past' : ''}" data-wday="${d}">
             <span class="n">${S.parse(d).getDate()}</span><span class="w">${cap(S.longDate(d).split(' ')[0])}</span>${off ? `<span class="off">${esc(off.name || 'Vrij')}</span>` : ''}${icon.chev}</button>
-          ${its.length || dls.length ? `<div class="list">
+          ${its.length || dls.length || bds.length ? `<div class="list">
+            ${bds.map(bdRow).join('')}
             ${dls.map(x => `<div class="row static" style="--inset:16px"><span class="ic" style="--c:var(--red)">${icon.flag}</span><div class="main"><div class="title">${esc(x.title)}</div><div class="sub">Deadline</div></div></div>`).join('')}
             ${its.map(i => itemRow(i)).join('')}</div>` : `<div class="wk-empty">Niets gepland</div>`}`;
       }).join('')}
@@ -257,6 +266,7 @@ export function render(root) {
     if (tg.closest('[data-today]')) { go(t); ui.month = t.slice(0, 8) + '01'; ui.scrollTo = true; return render(root); }
     if (tg.closest('[data-addlater]')) return itemSheet({ date: null });
     if (tg.closest('[data-add]')) return itemSheet({ date: ui.sel, kind: 'event' });
+    const bdb = tg.closest('[data-bd]'); if (bdb) return bdaySheet(S.get().birthdays.find(b => b.id === bdb.dataset.bd));
     const pl = tg.closest('[data-plan]');
     if (pl) return planSheet(pl.dataset.plan);
     const ed = tg.closest('[data-edit]');

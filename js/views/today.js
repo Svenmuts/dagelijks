@@ -4,7 +4,7 @@ import { itemSheet, checkinSheet, habitSheet, deadlineSheet, blockSheet } from '
 import { openFocus } from '../focus.js';
 import { swipeWrap, bindSwipe, quickBar, bindQuick, toggleWithUndo, doExport, backupDue } from '../ux.js';
 import { showLater } from './agenda.js';
-import { planDaySheet, cleanupSheet, reviewSheet, reviewDue } from '../extras.js';
+import { planDaySheet, cleanupSheet, reviewSheet, reviewDue, bdaySheet, bdayLine, inDaysTxt } from '../extras.js';
 
 const ENERGY = ['', '😴', '🥱', '🙂', '😊', '⚡'];
 // De ochtend-check-in kan alleen tot 11:00.
@@ -102,6 +102,7 @@ export function render(root) {
   const energyTip = openTasks.length > 1 && ci ? (energy <= 2 ? (openTasks.some(i => i.small) ? 'Weinig energie: begin met iets kleins 🌱' : 'Weinig energie: kies één ding en doe 5 minuten 🌱') : energy >= 4 && openTasks.some(heavy) ? 'Veel energie: pak eerst het zware werk 💪' : '') : '';
   const unplanned = tasks.filter(i => !i.done && !i.time).length;
   const review = reviewDue();
+  const bdays = S.upcomingBdays(3);
   const doneTasks = tasks.filter(t => t.done);
   const habits = S.habitsOn(d);
   const due = S.habitsDue(d);
@@ -142,6 +143,7 @@ export function render(root) {
       </section>`}
 
     ${nn}
+    ${bdays.length ? `<section class="soft-card bday"><span class="e">🎂</span><div class="main">${bdays.map(b => `<button data-bd="${b.id}">${b.inDays === 0 ? `<b>${esc(bdayLine(b))} vandaag!</b>` : `<span>${esc(b.name)} ${inDaysTxt(b.inDays)} jarig${b.age ? ` (${b.age})` : ''}</span>`}</button>`).join('')}</div></section>` : ''}
     ${review ? `<button class="soft-card review" data-review><span class="e">📊</span><div class="main"><b>${S.dow(d) === 6 ? 'Je week in het kort' : 'Terugblik op vorige week'}</b><span>Kijk terug en zet volgende week klaar</span></div>${icon.chev}</button>` : ''}
     ${late.length ? `<button class="soft-card cleanup" data-cleanup><span class="e">🧹</span><div class="main"><b>${late.length} ${late.length === 1 ? 'taak' : 'taken'} van eerder</b><span>Even opruimen: vandaag, later of weg</span></div>${icon.chev}</button>` : ''}
     ${countdown(d)}
@@ -188,6 +190,7 @@ export function render(root) {
     if (t.closest('[data-focus]')) return openFocus();
     const dlo = t.closest('[data-dlopen]');
     if (dlo) { const x = S.get().deadlines.find(y => y.id === dlo.dataset.dlopen); if (x) return S.blocksOf(x.id).length || S.diffDays(d, x.date) < 1 ? deadlineSheet(x) : blockSheet(x); }
+    const bdb = t.closest('[data-bd]'); if (bdb) return bdaySheet(S.get().birthdays.find(b => b.id === bdb.dataset.bd));
     if (t.closest('[data-planday]')) return planDaySheet();
     if (t.closest('[data-cleanup]')) return cleanupSheet();
     if (t.closest('[data-review]')) return reviewSheet();

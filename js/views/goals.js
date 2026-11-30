@@ -42,10 +42,9 @@ function study() {
       const bl = S.blocksOf(x.id), bd = bl.filter(b => b.done).length;
       return `<div class="row dl-row ${n < 0 ? 'overdue' : ''}" data-dl="${x.id}" role="button" tabindex="0">
         <button data-dltoggle="${x.id}" aria-label="Afronden">${checkbox(false, s?.color)}</button>
-        <div class="main"><div class="title">${esc(x.title)}</div><div class="sub">${esc(s?.name || '')} · ${S.shortDate(x.date)}</div>
+        <div class="main"><div class="dl-top"><div class="title">${esc(x.title)}</div><span class="tag" style="--c:${n <= 2 ? 'var(--red)' : n <= 7 ? 'var(--orange)' : 'var(--label-2)'}">${when}</span></div><div class="sub">${esc(s?.name || '')} · ${S.shortDate(x.date)}</div>
           ${bl.length ? `<div class="bl-dots" aria-label="${bd} van ${bl.length} studieblokjes gedaan">${bl.map(b => `<i class="${b.done ? 'on' : ''}" style="--c:${s?.color || 'var(--indigo)'}"></i>`).join('')}<span>${bd}/${bl.length} blokjes</span></div>`
-            : n >= 1 ? `<button class="link-sm" data-blocks="${x.id}">${icon.cal} Studieblokjes plannen</button>` : ''}</div>
-        <span class="tag" style="--c:${n <= 2 ? 'var(--red)' : n <= 7 ? 'var(--orange)' : 'var(--label-2)'}">${when}</span></div>`;
+            : ''}</div>${!bl.length && n >= 1 ? `<button class="dl-plan" data-blocks="${x.id}">${icon.cal} Plannen</button>` : ''}</div>`;
     }).join('')}${doneDls.map(x => `<div class="row done" data-dl="${x.id}" role="button"><button data-dltoggle="${x.id}">${checkbox(true, S.subject(x.subjectId)?.color)}</button><div class="main"><div class="title">${esc(x.title)}</div></div></div>`).join('')}</div>`
       : `<div class="list"><div class="empty"><span class="em">🎯</span>Geen deadlines. Voeg opdrachten, toetsen of klussen toe, dan zie je hoeveel tijd je nog hebt.</div></div>`}
 

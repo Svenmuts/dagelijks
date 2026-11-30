@@ -128,6 +128,7 @@ const fresh = () => {
       { id: 'r5', title: 'Iets kopen voor mezelf', emoji: '🛍️', cost: 40 },
     ],
     rewardLog: [],    // {id,rewardId,title,emoji,cost,date,at}
+    birthdays: [],    // {id,name,month(0-11),day,year?}
     restDays: {},     // datum -> true: rustdag, stad en reeks staan stil
     workouts: [],     // {id,date,type:'gym'|'run',title,exercises:[{name,sets:[{reps,kg}]}],km,min,note}
     city: {
@@ -514,6 +515,20 @@ export function buildingState(k) {
   };
 }
 export const isRestDay = d => !!state.restDays[d];
+
+// ---------- verjaardagen ----------
+// datum van de verjaardag in jaar y (29 feb valt in een gewoon jaar op 28 feb)
+const bdayIn = (b, y) => iso(new Date(y, b.month, Math.min(b.day, new Date(y, b.month + 1, 0).getDate())));
+export function nextBday(b, from = today()) {
+  const y = parse(from).getFullYear();
+  const d = bdayIn(b, y);
+  return d >= from ? d : bdayIn(b, y + 1);
+}
+export const ageOn = (b, d) => b.year ? parse(d).getFullYear() - b.year : null;
+export const bdaysOn = d => state.birthdays.filter(b => bdayIn(b, parse(d).getFullYear()) === d).map(b => ({ ...b, age: ageOn(b, d), date: d }));
+export const upcomingBdays = (days, from = today()) => state.birthdays
+  .map(b => { const d = nextBday(b, from); return { ...b, date: d, inDays: diffDays(from, d), age: ageOn(b, d) }; })
+  .filter(x => days == null || x.inDays <= days).sort((a, b) => a.inDays - b.inDays || a.name.localeCompare(b.name));
 function restBetween(a, b) { return Object.keys(state.restDays).filter(d => d > a && d <= b).length; }
 
 export function buyDecor(kind) {

@@ -411,3 +411,19 @@ button.coins { color: inherit; }
 
 /* tabbalk met 4 tabs (stad is eruit) */
 .tab-ind { width: calc((100% - 12px) / 4); }
+
+/* verjaardagen */
+.soft-card.bday { background: rgba(255, 45, 85, .08); }
+.soft-card.bday .main { gap: 2px; }
+.soft-card.bday button { text-align: left; font-size: calc(15 * var(--u)); color: var(--label); padding: 1px 0; }
+.soft-card.bday button span { color: var(--label-2); font-size: calc(14 * var(--u)); }
+.bd-e { font-size: calc(24 * var(--u)); width: 32px; text-align: center; flex-shrink: 0; }
+
+/* deadline-kaart: dagen rechtsboven, plannen over de hele breedte */
+.dl-row { align-items: flex-start; flex-wrap: wrap; }
+.dl-row > button[data-dltoggle] { margin-top: 2px; }
+.dl-top { display: flex; align-items: flex-start; gap: 10px; }
+.dl-top .title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.dl-top .tag { flex: none; margin-top: 1px; }
+.dl-plan { display: flex; align-items: center; justify-content: center; gap: 6px; flex: 0 0 100%; min-height: 38px; margin-top: 2px; border-radius: 12px; background: color-mix(in srgb, var(--indigo) 12%, transparent); color: var(--indigo); font-size: calc(15 * var(--u)); font-weight: 600; }
+.dl-plan svg { width: 17px; height: 17px; }

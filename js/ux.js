@@ -209,6 +209,20 @@ export function parseQuick(text) {
   return { title, date, time, end: kind === 'event' ? end : null, area, subjectId, kind, later };
 }
 
+// "verjaardag Tim 12 mei (1998)" of "Tim jarig 3/4"
+const BDAY = /\b(verjaardag|jarig)\b/i;
+export function parseBirthday(text) {
+  if (!BDAY.test(text)) return null;
+  let s = ' ' + text + ' ', year = null;
+  const ym = s.match(/\s((?:19|20)\d{2})\s/); if (ym) { year = +ym[1]; s = s.replace(ym[0], ' '); }
+  const p = parseQuick(s);
+  if (!p.date || p.date === S.today() && !/vandaag|\d/.test(s)) return null;
+  const name = p.title.replace(/\b(verjaardag(en)?|jarig|van|is|word[t]?|geboren)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+  if (!name) return null;
+  const d = S.parse(p.date);
+  return { name: name[0].toUpperCase() + name.slice(1), month: d.getMonth(), day: d.getDate(), year, date: p.date };
+}
+
 export function quickChips(p) {
   const a = S.AREAS[p.area];
   const subj = p.subjectId && S.subject(p.subjectId);
@@ -233,7 +247,8 @@ export function bindQuick(root, opts = {}) {
   const upd = () => {
     const v = inp.value.trim();
     f.classList.toggle('has', !!v);
-    prev.innerHTML = v ? quickChips(parseQuick(v)) : document.activeElement === inp ? '<span class="qhint">Probeer: <b>morgen 14:00 les geluid</b>, <b>vrijdag gym</b> of <b>ooit kast opruimen</b></span>' : '';
+    const bd = v && parseBirthday(v);
+    prev.innerHTML = bd ? `<span class="qc" style="--c:var(--pink)">🎂 Verjaardag</span><span class="qc">${esc(bd.name)}</span><span class="qc">${esc(S.shortDate(bd.date))}</span>${bd.year ? `<span class="qc">${bd.year}</span>` : ''}` : v ? quickChips(parseQuick(v)) : document.activeElement === inp ? '<span class="qhint">Probeer: <b>morgen 14:00 les geluid</b>, <b>vrijdag gym</b> of <b>ooit kast opruimen</b></span>' : '';
     f.classList.toggle('hint', !v && document.activeElement === inp);
   };
   inp.addEventListener('input', upd);
@@ -242,6 +257,8 @@ export function bindQuick(root, opts = {}) {
   f.addEventListener('submit', e => {
     e.preventDefault();
     const v = inp.value.trim(); if (!v) return;
+    const bd = parseBirthday(v);
+    if (bd) { inp.value = ''; upd(); inp.blur(); const { date, ...b } = bd; return withUndo(`Verjaardag van ${b.name} staat erin`, '🎂', () => S.update(s => { s.birthdays.push({ id: S.uid(), ...b }); })); }
     const p = parseQuick(v);
     if (!p.title) return toast('Geef het nog een naam', '✏️');
     if (opts.date && p.date === S.today() && !/vandaag/i.test(v)) p.date = opts.date;

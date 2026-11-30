@@ -4,6 +4,60 @@ import { esc, icon, sheet, toast, confetti, $, $$ } from './ui.js';
 import { planDay, withUndo } from './ux.js';
 import { blockSheet } from './sheets.js';
 
+// ---------- verjaardagen ----------
+const MAANDEN = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
+export const bdayLine = b => `${b.name}${b.age ? ` wordt ${b.age}` : ''}`;
+export const inDaysTxt = n => n === 0 ? 'vandaag' : n === 1 ? 'morgen' : `over ${n} dagen`;
+export function bdaySheet(bd, preset = {}) {
+  const b = bd ? { ...bd } : { name: '', day: 1, month: 0, year: null, ...preset };
+  let closeRef;
+  const days = () => new Date(2024, b.month + 1, 0).getDate();
+  const draw = el => {
+    $('.body', el).innerHTML = `
+      <div class="form-group">
+        <label class="field"><span style="font-size:calc(22 * var(--u))">🎂</span><input id="b-n" value="${esc(b.name)}" placeholder="Naam" autocomplete="off"></label>
+      </div>
+      <div class="form-group">
+        <label class="field"><span>Dag</span><select id="b-d">${Array.from({ length: days() }, (_, i) => `<option value="${i + 1}" ${b.day === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>
+        <label class="field"><span>Maand</span><select id="b-m">${MAANDEN.map((m, i) => `<option value="${i}" ${b.month === i ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
+        <label class="field"><span>Geboortejaar</span><input id="b-y" type="number" inputmode="numeric" placeholder="Optioneel" value="${b.year || ''}" style="max-width:110px;text-align:right"></label>
+      </div>
+      <p class="foot-note">Staat elk jaar vanzelf in je agenda. Met een geboortejaar zie je ook hoe oud iemand wordt.</p>
+      ${bd ? `<button class="pill-btn full tinted mt" style="--c:var(--red)" data-del>${icon.trash} Verwijder verjaardag</button>` : ''}`;
+    const btn = $('[data-sheet=right]', el);
+    const n = $('#b-n', el); n.oninput = () => { b.name = n.value; btn.disabled = !n.value.trim(); };
+    btn.disabled = !b.name.trim();
+    $('#b-d', el).onchange = e => b.day = +e.target.value;
+    $('#b-m', el).onchange = e => { b.month = +e.target.value; b.day = Math.min(b.day, days()); draw(el); };
+    $('#b-y', el).oninput = e => { const y = +e.target.value; b.year = y >= 1900 && y <= new Date().getFullYear() ? y : null; };
+    const del = $('[data-del]', el); if (del) del.onclick = () => { S.update(s => { s.birthdays = s.birthdays.filter(x => x.id !== bd.id); }); closeRef(); toast('Verjaardag verwijderd', '🗑️'); };
+  };
+  sheet({
+    title: bd ? 'Verjaardag' : 'Nieuwe verjaardag', right: 'Bewaar',
+    onMount(el, close) { closeRef = close; draw(el); if (!bd && !b.name) setTimeout(() => $('#b-n', el)?.focus(), 350); },
+    onRight() {
+      if (!b.name.trim()) return false;
+      const data = { name: b.name.trim(), day: b.day, month: b.month, year: b.year || null };
+      S.update(s => { if (bd) Object.assign(s.birthdays.find(x => x.id === bd.id), data); else s.birthdays.push({ id: S.uid(), ...data }); });
+      toast(bd ? 'Bewaard' : `Verjaardag van ${data.name} staat erin`, '🎂');
+    },
+  });
+}
+export function bdayListSheet() {
+  let closeRef;
+  const draw = el => {
+    const list = S.upcomingBdays(null);
+    $('.body', el).innerHTML = `
+      ${list.length ? `<div class="list">${list.map(b => `<button class="row" data-bd="${b.id}" style="--inset:58px">
+        <span class="bd-e">🎂</span><div class="main"><div class="title">${esc(bdayLine(b))}</div><div class="sub">${esc(S.shortDate(b.date))} · ${inDaysTxt(b.inDays)}</div></div>${icon.chev}</button>`).join('')}</div>`
+        : `<div class="list"><div class="empty"><span class="em">🎂</span>Nog geen verjaardagen. Tip: typ op Vandaag <b>verjaardag Tim 12 mei</b>.</div></div>`}
+      <button class="pill-btn blue full mt" data-newbd>${icon.plus} Verjaardag toevoegen</button>`;
+    $$('[data-bd]', el).forEach(x => x.onclick = () => { closeRef(); bdaySheet(S.get().birthdays.find(b => b.id === x.dataset.bd)); });
+    $('[data-newbd]', el).onclick = () => { closeRef(); bdaySheet(); };
+  };
+  sheet({ title: 'Verjaardagen', left: 'Klaar', onMount(el, close) { closeRef = close; draw(el); } });
+}
+
 // ---------- plan mijn dag ----------
 export function planDaySheet() {
   const plan = planDay();
