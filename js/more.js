@@ -199,7 +199,7 @@ const icsEsc = s => String(s || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n')
 const icsD = d => d.replace(/-/g, '');
 const icsDT = (d, t) => `${icsD(d)}T${t.replace(':', '')}00`;
 // ev: {uid, title, date, time?, end?, alarm (minuten vóór begin; bij hele dag: t.o.v. 00:00), yearly?, note?}
-export function icsFile(evs, calName) {
+export function icsFile(evs) {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
   const body = evs.map(e => {
     const L = ['BEGIN:VEVENT', `UID:${e.uid}@dagelijks`, `DTSTAMP:${stamp}`, `SUMMARY:${icsEsc(e.title)}`];
@@ -209,15 +209,14 @@ export function icsFile(evs, calName) {
     } else L.push(`DTSTART;VALUE=DATE:${icsD(e.date)}`, `DTEND;VALUE=DATE:${icsD(S.addDays(e.date, 1))}`);
     if (e.yearly) L.push('RRULE:FREQ=YEARLY');
     if (e.note) L.push(`DESCRIPTION:${icsEsc(e.note)}`);
-    if (e.loc) L.push(`LOCATION:${icsEsc(e.loc)}`);
     if (e.alarm != null) L.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEsc(e.title)}`, `TRIGGER:${e.alarm >= 0 ? '-' : ''}PT${Math.abs(e.alarm)}M`, 'END:VALARM');
     L.push('END:VEVENT');
     return L.join('\r\n');
   }).join('\r\n');
-  return `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Dagelijks//NL\r\nCALSCALE:GREGORIAN\r\n${calName ? `X-WR-CALNAME:${icsEsc(calName)}\r\n` : ''}${body}\r\nEND:VCALENDAR\r\n`;
+  return `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Dagelijks//NL\r\nCALSCALE:GREGORIAN\r\n${body}\r\nEND:VCALENDAR\r\n`;
 }
-export function addToCalendar(evs, name = 'afspraak', calName) {
-  const blob = new Blob([icsFile(evs, calName)], { type: 'text/calendar;charset=utf-8' });
+export function addToCalendar(evs, name = 'afspraak') {
+  const blob = new Blob([icsFile(evs)], { type: 'text/calendar;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = `${name.replace(/[^\w\- ]+/g, '').trim() || 'afspraak'}.ics`;
@@ -228,77 +227,6 @@ export function addToCalendar(evs, name = 'afspraak', calName) {
 export const calItem = it => addToCalendar([{ uid: it.id, title: it.title, date: it.date, time: it.time, end: it.end || null, alarm: it.time ? (it.kind === 'event' ? 15 : 0) : -9 * 60 }], it.title);
 export const calDeadline = dl => addToCalendar([{ uid: dl.id, title: `🚩 ${dl.title}`, date: dl.date, alarm: 15 * 60, note: 'Deadline uit Dagelijks' }], dl.title);
 export const calBday = b => addToCalendar([{ uid: b.id, title: `🎂 ${b.name} jarig`, date: S.nextBday(b), yearly: true, alarm: -9 * 60 }], b.name);
-
-// ---------- hele projecten naar de iPhone Agenda ----------
-// Per project een .ics; iOS vraagt bij het toevoegen in welke agenda (iCloud, Google, ...).
-// settings.cal = {on:[projectIds], days, untimed, onlyNew, sent:{uid:hash}}
-const BDAYS = 'bdays';
-const calSet = () => {
-  const s = S.get().settings;
-  return s.cal || { on: [], days: 30, untimed: false, onlyNew: true, sent: {} };
-};
-const evHash = e => [e.title, e.date, e.time || '', e.end || '', e.loc || ''].join('|');
-function calEvents(pid, c) {
-  const st = S.get(), t = S.today(), to = S.addDays(t, c.days);
-  if (pid === BDAYS) return st.birthdays.map(b => ({ uid: b.id, title: `🎂 ${b.name} jarig`, date: S.nextBday(b), yearly: true, alarm: -9 * 60 }));
-  const mine = x => (x.subjectId && S.subject(x.subjectId) ? x.subjectId : 'algemeen') === pid;
-  const out = [];
-  for (let d = t; d <= to; d = S.addDays(d, 1)) {
-    for (const it of S.itemsOn(d)) {
-      if (!mine(it) || (it.kind === 'task' && it.done)) continue;
-      if (it.kind === 'task' && !it.time && !c.untimed) continue;
-      const title = it.lesson ? (it.work ? it.title : `📚 ${it.title}`) : `${it.emoji ? it.emoji + ' ' : ''}${it.title}`;
-      out.push({ uid: it.id.replace(/:/g, '-'), title, date: d, time: it.time, end: it.end || null, loc: it.room || '',
-        alarm: it.time ? (it.kind === 'event' && !it.lesson ? 15 : null) : null });
-    }
-  }
-  st.deadlines.filter(dl => !dl.done && dl.date >= t && dl.date <= to && mine(dl))
-    .forEach(dl => out.push({ uid: dl.id, title: `🚩 ${dl.title}`, date: dl.date, alarm: 15 * 60, note: 'Deadline uit Dagelijks' }));
-  return out;
-}
-export function calSyncSheet() {
-  const c = structuredClone(calSet());
-  const done = new Set();
-  const projects = () => [...S.get().subjects, { id: BDAYS, name: 'Verjaardagen', color: 'var(--pink)' }];
-  const save = () => S.update(s => { s.settings.cal = { ...c, sent: { ...(s.settings.cal?.sent || {}), ...c.sent } }; });
-  const pending = (pid) => {
-    const all = calEvents(pid, c);
-    return c.onlyNew ? all.filter(e => c.sent[e.uid] !== evHash(e)) : all;
-  };
-  const draw = el => {
-    const ps = projects();
-    const chosen = ps.filter(p => c.on.includes(p.id));
-    $('.body', el).innerHTML = `
-      <p class="muted center" style="margin:0 8px 14px;font-size:calc(15 * var(--u))">Kies welke projecten naar je iPhone Agenda gaan. Bij het toevoegen kies je zelf de agenda, in iCloud of Google.</p>
-      <div class="list">${ps.map(p => `<div class="row static" data-cp="${p.id}" role="switch" aria-checked="${c.on.includes(p.id)}" style="cursor:pointer">
-        <span class="dot" style="--c:${p.color};margin:0 4px 0 2px"></span><div class="main"><div class="title">${esc(p.name)}</div><div class="sub">${calEvents(p.id, c).length} ${p.id === BDAYS ? 'verjaardagen' : `in de komende ${({ 14: '2 weken', 30: 'maand', 91: '3 maanden', 182: 'half jaar' })[c.days]}`}</div></div>
-        <button class="switch ${c.on.includes(p.id) ? 'on' : ''}" aria-label="${esc(p.name)} aan of uit"></button></div>`).join('')}</div>
-      <div class="form-label mt">Periode</div>
-      <div class="chips">${[[14, '2 weken'], [30, 'Maand'], [91, '3 maanden'], [182, 'Half jaar']].map(([v, l]) => `<button class="chip ${c.days === v ? 'on' : ''}" data-days="${v}">${l}</button>`).join('')}</div>
-      <div class="list mt">
-        <div class="row static" data-opt="untimed" style="cursor:pointer"><div class="main"><div class="title">Taken zonder tijd</div><div class="sub">Als hele-dag-item</div></div><button class="switch ${c.untimed ? 'on' : ''}" aria-label="Taken zonder tijd"></button></div>
-        <div class="row static" data-opt="onlyNew" style="cursor:pointer"><div class="main"><div class="title">Alleen nieuw of gewijzigd</div><div class="sub">Zo krijg je geen dubbele afspraken</div></div><button class="switch ${c.onlyNew ? 'on' : ''}" aria-label="Alleen nieuw of gewijzigd"></button></div>
-      </div>
-      ${chosen.length ? `<div class="form-label mt">Toevoegen</div><div class="list">${chosen.map(p => {
-        const n = pending(p.id).length;
-        return `<button class="row" data-go="${p.id}" ${n ? '' : 'disabled'}><span class="dot" style="--c:${p.color};margin:0 4px 0 2px"></span>
-          <div class="main"><div class="title">${esc(p.name)}</div><div class="sub">${done.has(p.id) ? 'Toegevoegd ✓' : n ? `${n} ${n === 1 ? 'item' : 'items'} klaar` : 'Niks nieuws'}</div></div>
-          <span class="trail" style="color:var(--blue)">${n ? 'Zet in Agenda' : ''}</span></button>`;
-      }).join('')}</div>` : ''}
-      <p class="foot-note">Elk project komt als een eigen bestand. Tik op “Voeg alles toe” en kies de agenda waar het in moet. Iets verplaatst of geschrapt in de app? Dat pas je in de iPhone Agenda zelf aan, daar kan de app niet bij.</p>`;
-    $$('[data-cp]', el).forEach(r => r.onclick = () => { const id = r.dataset.cp; c.on = c.on.includes(id) ? c.on.filter(x => x !== id) : [...c.on, id]; save(); draw(el); });
-    $$('[data-days]', el).forEach(b => b.onclick = () => { c.days = +b.dataset.days; save(); draw(el); });
-    $$('[data-opt]', el).forEach(r => r.onclick = () => { c[r.dataset.opt] = !c[r.dataset.opt]; save(); draw(el); });
-    $$('[data-go]', el).forEach(b => b.onclick = () => {
-      const p = projects().find(x => x.id === b.dataset.go), evs = pending(p.id);
-      if (!evs.length) return;
-      addToCalendar(evs, `Dagelijks ${p.name}`, p.name);
-      evs.forEach(e => c.sent[e.uid] = evHash(e));
-      done.add(p.id); save(); draw(el);
-    });
-  };
-  sheet({ title: 'iPhone Agenda', left: 'Klaar', onMount(el) { draw(el); } });
-}
 
 // ================= huiswerk bij een les =================
 export function nextLessonOf(it) {
