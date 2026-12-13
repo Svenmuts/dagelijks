@@ -1,6 +1,5 @@
 import * as S from '../store.js';
 import { runChart } from '../more.js';
-import { routeCard, routeSheet, savedRouteSheet, findRoute } from '../route.js';
 import { goalsCard, goalSheet, runPlanCard, runPlanSheet, volumeChart } from '../sport.js';
 import { esc, icon, segmented, checkbox } from '../ui.js';
 import { itemSheet, subjectSheet, deadlineSheet, gymSheet, runSheet, workoutDetail, habitSheet, routineSheet, blockSheet, lessonSheet, offSheet } from '../sheets.js';
@@ -66,7 +65,7 @@ function study() {
 }
 
 function sport() {
-  if (ui.stype === 'steps') return `${segmented([['gym', 'Fitness'], ['run', 'Hardlopen'], ['steps', 'Stappen']], 'steps', 'stype')}${stepsCard()}${routeCard('walk')}`;
+  if (ui.stype === 'steps') return `${segmented([['gym', 'Fitness'], ['run', 'Hardlopen'], ['steps', 'Stappen']], 'steps', 'stype')}${stepsCard()}`;
   const st = S.get(), t = S.today(), run = ui.stype === 'run', type = run ? 'run' : 'gym';
   const c = run ? 'var(--pink)' : 'var(--orange)';
   const days = S.weekDays(t);
@@ -90,7 +89,7 @@ function sport() {
       <div class="chart-head"><div><div class="k">${run ? 'Hardgelopen' : 'Getraind'} deze week</div><div class="big">${vals.filter(v => v.v).length}<small> / 7 dagen</small></div></div></div>
       ${weekBars(vals, c, t)}
     </section>
-    ${run ? `${routeCard('run')}${runPlanCard()}${runChart()}` : `${volumeChart()}
+    ${run ? `${runPlanCard()}${runChart()}` : `${volumeChart()}
     <div class="section-title">Schema's <button class="link" data-newroutine>Nieuw</button></div>
     ${st.routines.length ? `<div class="list">${st.routines.map(r => `
       <div class="row" data-routine="${r.id}" role="button" tabindex="0">
@@ -205,8 +204,6 @@ export function render(root) {
     const ro = t.closest('[data-routine]'); if (ro) return routineSheet(st.routines.find(x => x.id === ro.dataset.routine));
     if (t.closest('[data-newroutine]')) return routineSheet();
     if (t.closest('[data-gym]')) return gymSheet();
-    const rn = t.closest('[data-routenew]'); if (rn) return routeSheet(rn.dataset.routenew);
-    const rr = t.closest('[data-route]'); if (rr) return savedRouteSheet(findRoute(rr.dataset.route));
     if (t.closest('[data-run]')) return runSheet();
     if (t.closest('[data-sportgoal]')) return goalSheet();
     if (t.closest('[data-runplan]') || t.closest('[data-runplanmenu]')) return runPlanSheet();
