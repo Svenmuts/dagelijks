@@ -694,3 +694,32 @@ html.dark .ws-prs span { color: #FFD60A; }
 .st-input.ci-steps span { min-width: 0; }
 .st-days { margin-bottom: 4px; }
 .ev-steps { width: 100%; }
+
+/* ---------- looproute ---------- */
+.rt-card .chart-head { align-items: center; }
+.rt-lead { font-size: calc(15 * var(--u)); font-weight: 600; margin-top: 2px; }
+.rt-card .go-sm { display: inline-flex; align-items: center; gap: 4px; }
+.rt-card .go-sm svg { width: 14px; height: 14px; }
+.rt-list { margin: 12px -4px -4px; display: flex; flex-direction: column; gap: 2px; }
+.rt-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px; border-radius: 12px; }
+.rt-row:active { background: var(--fill-2); }
+.rt-row .e { font-size: calc(20 * var(--u)); }
+.rt-row .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rt-row .main b { font-size: calc(15 * var(--u)); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rt-row .main span { font-size: calc(13 * var(--u)); color: var(--label-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rt-row > svg { width: 8px; height: 14px; color: var(--label-3); flex-shrink: 0; }
+.rt-chips { margin: 0 4px 12px; }
+.rt-chips .chip { height: 34px; }
+.rt-preview { display: flex; align-items: center; gap: 14px; margin: 16px 0 0; padding: 12px 14px; border-radius: 18px; background: var(--card); }
+.rt-preview .main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rt-preview b { font-size: calc(16 * var(--u)); }
+.rt-preview span { font-size: calc(13 * var(--u)); color: var(--label-2); line-height: 1.35; }
+.rt-sketch { width: 76px; height: 76px; flex-shrink: 0; border-radius: 14px; background: var(--fill-2); }
+.rt-sketch text { font-size: 9px; font-weight: 700; fill: var(--label-3); }
+.rt-sketch.wait { display: grid; place-items: center; font-size: 26px; }
+.rt-sketch .spin { width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid var(--label-3); border-top-color: transparent; animation: rt-spin .8s linear infinite; }
+@keyframes rt-spin { to { transform: rotate(360deg); } }
+.rt-home { display: block; margin: 10px 16px 0; color: var(--blue); font-size: calc(15 * var(--u)); }
+.rt-open { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+.rt-open a { text-decoration: none; }
+.rt-open a.off { opacity: .4; pointer-events: none; }
