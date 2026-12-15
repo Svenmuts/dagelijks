@@ -32,7 +32,11 @@ function go(name, keepScroll = false) {
   const same = current === tab[0];
   current = tab[0];
   const y = view.scrollTop;
-  tab[3].render(view);
+  try { tab[3].render(view); }
+  catch (e) {
+    console.error(e); window.__dagErr?.(e);
+    view.innerHTML = `<section class="card" style="margin:calc(env(safe-area-inset-top) + 24px) 16px;padding:20px"><b>Dit scherm laadt niet</b><p style="color:var(--text2,#8e8e93)">Je data is veilig. Probeer een ander tabblad of tik hieronder.</p><button class="pill-btn blue full" onclick="window.__dagFallback()">Wat ging er mis?</button></section>`;
+  }
   view.scrollTop = same || keepScroll ? y : (scrolls[current] || 0);
   if (!same) { view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter'); clearTimeout(go.t); go.t = setTimeout(() => view.classList.remove('enter'), 900); }
   bar.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === current));
@@ -133,6 +137,8 @@ if (start === 'city') start = 'today';
 go(start);
 if (start === 'today') Today.maybeAutoCheckin();
 if (S.get().focus) setTimeout(openFocus, 300);
+
+window.__dagBooted = true;
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw', e));

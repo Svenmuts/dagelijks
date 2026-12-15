@@ -165,7 +165,12 @@ function load() {
       if (migrate(s)) try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { }
       return s;
     }
-  } catch (e) { console.warn('load', e); }
+  } catch (e) {
+    console.warn('load', e);
+    // data kon niet gelezen worden: bewaar de ruwe data apart zodat er nooit iets verloren gaat
+    try { const raw = localStorage.getItem(KEY); if (raw && !localStorage.getItem(KEY + '.kapot')) localStorage.setItem(KEY + '.kapot', raw); } catch { }
+    window.__dagErr?.(e);
+  }
   return fresh();
 }
 

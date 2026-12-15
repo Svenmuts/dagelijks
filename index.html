@@ -25,6 +25,46 @@
   <nav id="tabbar" class="tabbar" aria-label="Tabbladen"></nav>
 </div>
 <div id="layer"></div>
+<script>
+// Vangnet: als de app niet opstart, toon wat er mis is (in plaats van een leeg scherm) en houd je data veilig.
+(function(){
+  var errs=[];
+  function add(m){ if(m && errs.indexOf(m)<0) errs.push(String(m).slice(0,300)); }
+  window.__dagErr=function(e){ add(e && (e.stack||e.message) || e); };
+  addEventListener('error',function(e){ add(e.message||(e.target&&e.target.src?'Laden mislukt: '+e.target.src:'onbekende fout')); },true);
+  addEventListener('unhandledrejection',function(e){ add(e.reason&&(e.reason.message||e.reason)); });
+  function esc(t){ return String(t).replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];}); }
+  window.__dagFallback=function(){
+    if(document.getElementById('rescue')) return;
+    var d=document.createElement('div'); d.id='rescue';
+    d.innerHTML='<h2>Dagelijks start niet goed op</h2><p>Je gegevens staan nog veilig op je telefoon. Probeer eerst opnieuw laden.</p>'+
+      '<button id="r1">Opnieuw laden</button><button id="r2" class="s">Back-up van mijn data</button>'+
+      '<p class="k">Foutmelding (stuur een screenshot hiervan):</p><pre>'+esc(errs.join('\n')||'Geen melding, de app laadde niet.')+'</pre>';
+    document.body.appendChild(d);
+    document.getElementById('r1').onclick=function(){
+      var p=[];
+      if(navigator.serviceWorker) p.push(navigator.serviceWorker.getRegistrations().then(function(r){return Promise.all(r.map(function(x){return x.unregister();}));}));
+      if(window.caches) p.push(caches.keys().then(function(k){return Promise.all(k.map(function(x){return caches.delete(x);}));}));
+      Promise.all(p).catch(function(){}).then(function(){ location.reload(); });
+    };
+    document.getElementById('r2').onclick=function(){
+      var raw=localStorage.getItem('dagelijks.v1.kapot')||localStorage.getItem('dagelijks.v1')||'{}';
+      var name='dagelijks-backup-'+new Date().toISOString().slice(0,10)+'.json';
+      try{ var f=new File([raw],name,{type:'application/json'}); if(navigator.canShare&&navigator.canShare({files:[f]})) return navigator.share({files:[f]}).catch(function(){}); }catch(e){}
+      var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([raw],{type:'application/json'})); a.download=name; a.click();
+    };
+  };
+  setTimeout(function(){ if(!window.__dagBooted) window.__dagFallback(); },5000);
+})();
+</script>
+<style>
+#rescue{position:fixed;inset:0;z-index:9999;overflow:auto;padding:calc(env(safe-area-inset-top) + 32px) 24px 40px;background:#F2F2F7;color:#000;font:17px/1.4 -apple-system,system-ui,sans-serif}
+#rescue h2{font-size:26px;margin:0 0 8px}#rescue p{color:#3c3c43}#rescue .k{font-size:13px;text-transform:uppercase;margin-top:28px}
+#rescue button{display:block;width:100%;margin:12px 0 0;padding:15px;border:0;border-radius:14px;background:#007AFF;color:#fff;font:600 17px -apple-system,system-ui,sans-serif}
+#rescue button.s{background:#fff;color:#007AFF}
+#rescue pre{white-space:pre-wrap;word-break:break-word;font-size:12px;background:#fff;border-radius:12px;padding:12px}
+@media (prefers-color-scheme:dark){#rescue{background:#000;color:#fff}#rescue p{color:#aeaeb2}#rescue pre,#rescue button.s{background:#1c1c1e}}
+</style>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>
