@@ -1,5 +1,5 @@
 // Service worker: maakt de app offline bruikbaar. Verhoog VERSION bij elke update.
-const VERSION = 'dagelijks-v41';
+const VERSION = 'dagelijks-v42';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css', 'css/glass.css', 'css/ux.css', 'css/dark.css',
   'js/app.js', 'js/store.js', 'js/ui.js', 'js/sheets.js', 'js/focus.js', 'js/notify.js', 'js/ux.js', 'js/extras.js', 'js/sound.js', 'js/more.js', 'js/sport.js', 'js/polish.js', 'js/steps.js',
@@ -12,15 +12,19 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
-// eerst netwerk (zodat updates direct binnenkomen), anders uit de cache
+const fromCache = req => caches.match(req, { ignoreSearch: true })
+  .then(r => r || (req.mode === 'navigate' ? caches.match('index.html') : undefined));
+// eerst netwerk (zodat updates direct binnenkomen), anders uit de cache.
+// Een foutpagina (bijv. 404 als de site even offline is) telt als "geen netwerk" en komt nooit in de cache.
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
     fetch(e.request, { cache: 'no-cache' }).then(r => {
+      if (!r.ok) return fromCache(e.request).then(c => c || r);
       const copy = r.clone();
       caches.open(VERSION).then(c => c.put(e.request, copy));
       return r;
-    }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('index.html')))
+    }).catch(() => fromCache(e.request).then(r => r || Response.error()))
   );
 });
 self.addEventListener('notificationclick', e => {
